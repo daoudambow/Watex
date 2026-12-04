@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administration | WATEX</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+  <style>
+    .admin-wrap { max-width: 1250px; margin: auto; padding: 30px 18px; }
+    .admin-header, .admin-section { margin-bottom: 30px; }
+    .admin-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 15px;
+      margin: 25px 0;
+    }
+    .admin-card, .admin-section {
+      background: white;
+      border: 1px solid #e5eaf0;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .admin-card strong { display: block; font-size: 28px; margin-top: 8px; }
+    .admin-section h2 { margin-top: 0; }
+    .admin-table-wrap { overflow-x: auto; }
+    .admin-table { width: 100%; border-collapse: collapse; min-width: 850px; }
+    .admin-table th, .admin-table td {
+      padding: 12px;
+      border-bottom: 1px solid #e8edf2;
+      text-align: left;
+      vertical-align: top;
+    }
+    .admin-table th { background: #f5f7fa; }
+    .admin-form { display: grid; gap: 12px; }
+    .admin-form input, .admin-form select, .admin-form textarea,
+    .admin-table input, .admin-table select, .admin-table textarea {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 9px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      margin-bottom: 5px;
+    }
+    .admin-product {
+      display: grid;
+      grid-template-columns: 90px 1.4fr 1fr 180px;
+      gap: 16px;
+      padding: 18px 0;
+      border-bottom: 1px solid #e8edf2;
+      align-items: start;
+    }
+    .admin-product img {
+      width: 80px; height: 70px; object-fit: contain;
+      background: #f1f5f9; border-radius: 7px; padding: 4px;
+    }
+    .admin-actions { display: grid; gap: 8px; }
+    .admin-filter { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0; }
+    .admin-filter a { text-decoration: none; }
+    .admin-note { color: #64748b; font-size: 13px; }
+    .admin-danger { color: #b91c1c !important; }
+    @media(max-width: 820px) {
+      .admin-product { grid-template-columns: 75px 1fr; }
+      .admin-product > * { min-width: 0; }
+    }
+  </style>
+</head>
+
+<body>
+
+<header class="site-header">
+  <div class="container nav-wrap">
+    <a class="brand" href="{{ url_for('admin') }}">
+      <img src="{{ url_for('static', filename='img/watex-logo.jpeg') }}"
+           alt="WATEX">
+    </a>
+    <nav>
+      <a href="{{ url_for('index') }}">Voir le site client</a>
+    </nav>
+  </div>
+</header>
+
+<main class="admin-wrap">
+
+  <div class="admin-header">
+    <span class="eyebrow">ESPACE DE GESTION</span>
+    <h1>Administration WATEX</h1>
+    <p>Gestion du catalogue et des demandes de cotation.</p>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="notice {{ category }}" role="status">
+        {{ message }}
+      </div>
+    {% endfor %}
+  {% endwith %}
+
+  <!-- TABLEAU DE BORD -->
+  <section class="admin-stats">
+
+    <article class="admin-card">
+      <span class="product-category">Total des cotations</span>
+      <strong>{{ stats.total }}</strong>
+      <p>Demandes enregistrées</p>
+    </article>
+
+    <article class="admin-card">
+      <span class="product-category">Nouvelles demandes</span>
+      <strong>{{ stats.nouveau }}</strong>
+      <p>À traiter</p>
+    </article>
+
+    <article class="admin-card">
+      <span class="product-category">En cours / Envoyées</span>
+      <strong>{{ stats.en_cours + stats.envoye }}</strong>
+      <p>Demandes en traitement</p>
+    </article>
+
+    <article class="admin-card">
+      <span class="product-category">Produits au catalogue</span>
+      <strong>{{ products|length }}</strong>
+      <p>Équipements référencés</p>
+    </article>
+
+  </section>
+
+  <!-- DEMANDES DE DEVIS -->
+  <section class="admin-section">
+
+    <h2>Demandes de devis ({{ quotations|length }})</h2>
+
+    <a class="btn secondary"
+       href="{{ url_for('export_quotations_csv') }}">
+      Exporter les demandes en CSV
+    </a>
+
+    <div class="admin-filter">
+      <a class="btn {{ 'primary' if not status_filter else 'secondary' }}"
+         href="{{ url_for('admin') }}">
+        Toutes
+      </a>
+
+      {% for st in ['Nouveau', 'En cours', 'Devis envoyé', 'Clôturé'] %}
+        <a class="btn {{ 'primary' if status_filter == st else 'secondary' }}"
+           href="{{ url_for('admin', statut=st) }}">
+          {{ st }}
+        </a>
+      {% endfor %}
+    </div>
+
+    {% if quotations %}
+
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>N°</th>
+            <th>Date</th>
+            <th>Client</th>
+            <th>Contact</th>
+            <th>Équipement</th>
+            <th>Besoin</th>
+            <th>Suivi</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for q in quotations %}
+          <tr>
+
+            <td>#{{ q.id }}</td>
+
+            <td>{{ q.created_at }}</td>
+
+            <td>
+              <strong>{{ q.name }}</strong><br>
+              <small>{{ q.company or 'Indépendant' }}</small><br>
+              <small>{{ q.country or 'Sénégal' }}</small>
+            </td>
+
+            <td>
+              <a href="mailto:{{ q.email }}">{{ q.email }}</a><br>
+              {{ q.phone or '-' }}
+            </td>
+
+            <td>
+              <strong>{{ q.product }}</strong><br>
+              Quantité : {{ q.quantity or 1 }}
+            </td>
+
+            <td>{{ q.details or '-' }}</td>
+
+            <td>
+              <form method="POST" action="{{ url_for('admin') }}"
+                    class="admin-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="update_quote">
+                <input type="hidden" name="qid" value="{{ q.id }}">
+
+                <select name="status">
+                  {% for st in ['Nouveau', 'En cours', 'Devis envoyé', 'Clôturé'] %}
+                    <option value="{{ st }}"
+                      {% if (q.status or 'Nouveau') == st %}selected{% endif %}>
+                      {{ st }}
+                    </option>
+                  {% endfor %}
+                </select>
+
+                <input type="text" name="admin_note"
+                       value="{{ q.admin_note or '' }}"
+                       placeholder="Note interne / prix">
+
+                <button class="btn primary" type="submit">
+                  Enregistrer
+                </button>
+              </form>
+            </td>
+
+            <td>
+              <form method="POST" action="{{ url_for('admin') }}"
+                    onsubmit="return confirm('Supprimer cette demande ?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="delete_quote">
+                <input type="hidden" name="qid" value="{{ q.id }}">
+
+                <button type="submit" class="btn secondary admin-danger">
+                  Supprimer
+                </button>
+              </form>
+            </td>
+
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% else %}
+      <p class="admin-note">Aucune demande de devis enregistrée.</p>
+    {% endif %}
+
+  </section>
+
+  <!-- AJOUTER UN PRODUIT -->
+  <section class="admin-section">
+
+    <h2>Ajouter un équipement</h2>
+
+    <form method="POST" action="{{ url_for('admin') }}"
+          enctype="multipart/form-data" class="admin-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="add_product">
+
+      <label>
+        Nom de l'équipement
+        <input type="text" name="name" required
+               placeholder="Ex : MikroTik CCR2004">
+      </label>
+
+      <label>
+        Marque
+        <input type="text" name="brand" required
+               placeholder="MikroTik, Cisco, Ubiquiti...">
+      </label>
+
+      <label>
+        Catégorie
+        <select name="category" required>
+          <option value="Fibre optique & FTTH">Fibre optique & FTTH</option>
+          <option value="Routage & switching">Routage & switching</option>
+          <option value="Wi-Fi & radio">Wi-Fi & radio</option>
+          <option value="Serveurs & VoIP">Serveurs & VoIP</option>
+        </select>
+      </label>
+
+      <label>
+        Photo du produit (JPG, PNG, WEBP — 5 Mo max)
+        <input type="file" name="image_file"
+               accept=".jpg,.jpeg,.png,.webp">
+      </label>
+
+      <label>
+        Description technique
+        <textarea name="description" rows="3"
+                  placeholder="Décris les caractéristiques techniques..."></textarea>
+      </label>
+
+      <button class="btn primary" type="submit">
+        Ajouter au catalogue
+      </button>
+
+    </form>
+
+  </section>
+
+  <!-- MODIFIER LES PRODUITS -->
+  <section class="admin-section">
+
+    <h2>Gestion du catalogue ({{ products|length }})</h2>
+
+    {% for p in products %}
+
+    <article class="admin-product">
+
+      <img
+        src="{{ url_for('static', filename='img/' + p.image) if p.image else url_for('static', filename='img/watex-logo.jpeg') }}"
+        alt="{{ p.name }}">
+
+      <form method="POST" action="{{ url_for('admin') }}"
+            enctype="multipart/form-data" class="admin-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="edit_product">
+        <input type="hidden" name="pid" value="{{ p.id }}">
+        <input type="hidden" name="current_image" value="{{ p.image or '' }}">
+
+        <label>
+          Nom
+          <input type="text" name="name" value="{{ p.name }}" required>
+        </label>
+
+        <label>
+          Nouvelle photo (JPG, PNG, WEBP)
+          <input type="file" name="image_file"
+                 accept=".jpg,.jpeg,.png,.webp">
+        </label>
+
+        <label>
+          Marque
+          <input type="text" name="brand" value="{{ p.brand }}" required>
+        </label>
+
+        <label>
+          Catégorie
+          <select name="category">
+            {% for cat in [
+              'Fibre optique & FTTH',
+              'Routage & switching',
+              'Wi-Fi & radio',
+              'Serveurs & VoIP'
+            ] %}
+              <option value="{{ cat }}"
+                {% if p.category == cat %}selected{% endif %}>
+                {{ cat }}
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+
+        <label>
+          Description
+          <textarea name="description" rows="3">{{ p.description }}</textarea>
+        </label>
+
+        <button class="btn primary" type="submit">
+          Sauvegarder les modifications
+        </button>
+      </form>
+
+      <div>
+        <strong>{{ p.name }}</strong>
+        <p>{{ p.brand }}</p>
+        <p class="admin-note">{{ p.category }}</p>
+      </div>
+
+      <div class="admin-actions">
+        <form method="POST" action="{{ url_for('admin') }}"
+              onsubmit="return confirm('Supprimer ce produit du catalogue ?');">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="delete_product">
+          <input type="hidden" name="pid" value="{{ p.id }}">
+
+          <button type="submit" class="btn secondary admin-danger">
+            Supprimer le produit
+          </button>
+        </form>
+      </div>
+
+    </article>
+
+    {% else %}
+      <p>Aucun produit dans le catalogue.</p>
+    {% endfor %}
+
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <div>
+      <strong>WATEX</strong>
+      <p>West Africa Telecom Exchange</p>
+    </div>
+    <p>Administration — © 2026 WATEX</p>
+  </div>
+</footer>
+
+</body>
+</html>

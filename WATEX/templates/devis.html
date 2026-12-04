@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Demander un devis — WATEX{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">VOTRE PROJET</span>
+    <h1>Demander une cotation</h1>
+    <p>Transmettez votre besoin. Les champs marqués d'un astérisque sont obligatoires.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container form-layout">
+    <div class="form-intro">
+      <h2>Parlons de votre besoin technique.</h2>
+      <p>Précisez le matériel, la quantité et les caractéristiques utiles. Votre demande sera enregistrée dans la base locale du prototype.</p>
+      <div class="info-panel">
+        <strong>Comment ça marche ?</strong>
+        <ol>
+          <li>Vous décrivez votre besoin.</li>
+          <li>WATEX analyse la demande.</li>
+          <li>Une proposition pourra être préparée après vérification des fournisseurs.</li>
+        </ol>
+      </div>
+    </div>
+
+    <form class="quote-form" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="notice {{ category }}" role="status">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <div class="form-row">
+        <label>Nom complet *<input name="name" required autocomplete="name"></label>
+        <label>Entreprise<input name="company" autocomplete="organization"></label>
+      </div>
+      <div class="form-row">
+        <label>E-mail professionnel *<input type="email" name="email" required autocomplete="email"></label>
+        <label>Téléphone / WhatsApp<input name="phone" autocomplete="tel"></label>
+      </div>
+      <div class="form-row">
+        <label>Pays<input name="country" placeholder="Ex. Sénégal"></label>
+        <label>Matériel recherché *<input name="product" list="products" value="{{ selected_product or '' }}" required placeholder="Ex. Routeur MikroTik CCR"><datalist id="products">{% for p in products %}<option value="{{ p.name }}">{% endfor %}</datalist></label>
+      </div>
+      <label>Quantité estimée<input name="quantity" placeholder="Ex. 10 unités, 2 bobines..."></label>
+      <label>Détails techniques / contexte<textarea name="details" rows="5" placeholder="Référence, caractéristiques, destination, délai souhaité..."></textarea></label>
+      <button class="btn primary full" type="submit">Envoyer ma demande</button>
+      <p class="small-note">En envoyant ce formulaire, vous acceptez que les informations soient utilisées pour traiter votre demande. Ajoutez une politique de confidentialité avant toute mise en production.</p>
+    </form>
+  </div>
+</section>
+{% endblock %}

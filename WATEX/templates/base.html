@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}WATEX — West Africa Telecom Exchange{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="brand" href="{{ url_for('index') }}">
+        <img src="{{ url_for('static', filename='img/watex-logo.jpeg') }}" alt="WATEX">
+      </a>
+      <nav>
+        <a href="{{ url_for('index') }}">Accueil</a>
+        <a href="{{ url_for('catalogue') }}">Catalogue</a>
+        <a href="{{ url_for('about') }}">À propos</a>
+        <a class="nav-cta" href="{{ url_for('quote') }}">Demander un devis</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>WATEX</strong>
+        <p>West Africa Telecom Exchange</p>
+      </div>
+      <p>Plateforme B2B de sourcing Réseaux & Télécoms — © 2026 WATEX</p>
+    </div>
+  </footer>
+</body>
+</html>

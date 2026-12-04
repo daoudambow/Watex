@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}WATEX — Matériel Réseaux & Télécoms B2B{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow">WEST AFRICA TELECOM EXCHANGE</span>
+      <h1>Connecter les projets télécoms aux bons équipements.</h1>
+      <p>Plateforme B2B dédiée à l'approvisionnement en matériel réseaux, fibre optique, routage, Wi-Fi et téléphonie IP pour opérateurs, intégrateurs et entreprises.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="{{ url_for('quote') }}">Demander un devis</a>
+        <a class="btn secondary" href="{{ url_for('catalogue') }}">Explorer le catalogue</a>
+      </div>
+      <div class="trust-line">
+        <span>Réseaux & IP</span>
+        <span>Fibre optique FTTH</span>
+        <span>Cotations B2B rapides</span>
+      </div>
+    </div>
+    <div class="hero-mark">
+      <img src="{{ url_for('static', filename='img/watex-logo.jpeg') }}" alt="Identité visuelle WATEX">
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-heading">
+      <div>
+        <span class="eyebrow">NOS UNIVERS</span>
+        <h2>Équipements et solutions par domaine</h2>
+      </div>
+      <a class="text-link" href="{{ url_for('catalogue') }}">Voir tout le catalogue →</a>
+    </div>
+    <div class="category-grid">
+      <a class="category-card" href="{{ url_for('catalogue', categorie='Fibre optique & FTTH') }}">
+        <span class="cat-icon">⌁</span>
+        <h3>Fibre optique & FTTH</h3>
+        <p>Câbles monomodes, soudeuses, réflectomètres, modules SFP+ et coffrets optiques.</p>
+      </a>
+      <a class="category-card" href="{{ url_for('catalogue', categorie='Routage & switching') }}">
+        <span class="cat-icon">⌘</span>
+        <h3>Routage & switching</h3>
+        <p>Routeurs cœur et périphérie, switches PoE+ administrables et liaisons 10G/25G.</p>
+      </a>
+      <a class="category-card" href="{{ url_for('catalogue', categorie='Wi-Fi & radio') }}">
+        <span class="cat-icon">◉</span>
+        <h3>Wi-Fi & radio</h3>
+        <p>Bornes d'accès Wi-Fi 6 / Wi-Fi 7 haute densité et équipements sans fil professionnels.</p>
+      </a>
+      <a class="category-card" href="{{ url_for('catalogue', categorie='Serveurs & VoIP') }}">
+        <span class="cat-icon">▤</span>
+        <h3>Serveurs & VoIP</h3>
+        <p>Serveurs rack, téléphones IP Gigabit, vidéosurveillance PoE et baies 19".</p>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section soft">
+  <div class="container">
+    <div class="section-heading">
+      <div>
+        <span class="eyebrow">SÉLECTION</span>
+        <h2>Équipements clés du catalogue</h2>
+      </div>
+      <a class="text-link" href="{{ url_for('catalogue') }}">Tout consulter →</a>
+    </div>
+    <div class="product-grid">
+      {% for p in products %}
+      <article class="product-card">
+        <div class="product-thumb">
+          <img src="{{ url_for('static', filename='img/' + (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}" loading="lazy">
+        </div>
+        <span class="product-category">{{ p.category }}</span>
+        <h3>{{ p.name }}</h3>
+        <p>{{ p.description }}</p>
+        <div class="card-footer">
+          <span class="brand-tag">{{ p.brand }}</span>
+          <a class="card-link" href="{{ url_for('quote', produit=p.name) }}">Demander un devis →</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    <div class="center-action">
+      <a class="btn primary" href="{{ url_for('quote') }}">Parler de mon besoin</a>
+    </div>
+  </div>
+</section>
+
+<section class="cta-band">
+  <div class="container cta-inner">
+    <div>
+      <span class="eyebrow light">UN BESOIN SPÉCIFIQUE ?</span>
+      <h2>Décrivez votre projet. Nous préparons votre demande de cotation.</h2>
+    </div>
+    <a class="btn white" href="{{ url_for('quote') }}">Obtenir une cotation</a>
+  </div>
+</section>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".product-thumb img").forEach(function (img) {
+      img.addEventListener("error", function () {
+        if (!img.dataset.fallbackApplied) {
+          img.dataset.fallbackApplied = "1";
+          img.src = "/static/img/mikrotik-rb5009.jpg";
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

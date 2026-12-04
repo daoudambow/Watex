@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Catalogue — WATEX{% endblock %}
+{% block content %}
+<section class="page-hero"><div class="container"><span class="eyebrow">OFFRE ÉQUIPEMENTS</span><h1>Catalogue WATEX</h1><p>Parcourez les catégories et envoyez-nous votre besoin pour obtenir une cotation.</p></div></section>
+<section class="section"><div class="container">
+<form class="filter" method="get"><label for="categorie">Filtrer par catégorie</label><select id="categorie" name="categorie"><option value="">Toutes les catégories</option>{% for c in categories %}<option value="{{ c.category }}" {% if selected == c.category %}selected{% endif %}>{{ c.category }}</option>{% endfor %}</select><button class="btn primary" type="submit">Filtrer</button></form>
+<div class="product-grid">
+{% for p in products %}<article class="product-card"><div class="product-thumb"><img src="{{ url_for('static', filename='img/' + (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}" loading="lazy"></div><span class="product-category">{{ p.category }}</span><h3>{{ p.name }}</h3><p>{{ p.description }}</p><div class="card-footer"><span class="brand-tag">{{ p.brand }}</span><a class="card-link" href="{{ url_for('quote', produit=p.name) }}">Demander une cotation →</a></div></article>{% else %}<p>Aucun produit dans cette catégorie pour le moment.</p>{% endfor %}
+</div>
+<p class="disclaimer">Les produits affichés sont des exemples de catalogue. Disponibilité, prix et délais à confirmer sur devis.</p>
+</div></section>
+{% endblock %}
