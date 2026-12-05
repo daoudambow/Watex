@@ -1,64 +1,189 @@
+import os
 import sqlite3
+from pathlib import Path
+from urllib.parse import urlparse
 
-def get_db(path):
-    connection = sqlite3.connect(path)
-    connection.row_factory = sqlite3.Row
-    return connection
+BASE_DIR = Path(__file__).resolve().parent
+INSTANCE_DIR = BASE_DIR / "instance"
+SQLITE_PATH = INSTANCE_DIR / "watex.sqlite"
 
-def init_db(path):
-    db = get_db(path)
-    db.executescript("""
-    CREATE TABLE IF NOT EXISTS products (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        category TEXT NOT NULL,
-        description TEXT NOT NULL,
-        brand TEXT DEFAULT 'Multi-marques',
-        image TEXT DEFAULT 'mikrotik-rb5009.jpg'
-    );
-    CREATE TABLE IF NOT EXISTS quotations (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        company TEXT,
-        email TEXT NOT NULL,
-        phone TEXT,
-        country TEXT,
-        product TEXT NOT NULL,
-        quantity TEXT,
-        details TEXT,
-        status TEXT DEFAULT 'Nouveau',
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    );
-    """)
-    cols = [r[1] for r in db.execute("PRAGMA table_info(products)").fetchall()]
-    if "image" not in cols:
-        db.execute("ALTER TABLE products ADD COLUMN image TEXT DEFAULT 'mikrotik-rb5009.jpg'")
-    qcols = [r[1] for r in db.execute("PRAGMA table_info(quotations)").fetchall()]
-    if "status" not in qcols:
-        db.execute("ALTER TABLE quotations ADD COLUMN status TEXT DEFAULT 'Nouveau'")
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:
+    psycopg = None
+    dict_row = None
 
-    count = db.execute("SELECT COUNT(*) FROM products").fetchone()[0]
-    if count == 0:
-        demo = [
-            ("MikroTik RouterBOARD RB5009UG+S+IN", "Routage & switching", "Routeur haute performance : 7x Gigabit, 1x 2.5G, 1x 10G SFP+, RouterOS v7.", "MikroTik", "mikrotik-rb5009.jpg"),
-            ("MikroTik Cloud Core Router CCR2004", "Routage & switching", "Routeur cœur de réseau 1U : 12x ports 10G SFP+, 2x 25G SFP28, alimentation redondante.", "MikroTik", "mikrotik-ccr2004.jpg"),
-            ("Cisco Catalyst 2960-X 24-Port PoE+", "Routage & switching", "Switch administrable L2/L3 avec 24 ports Gigabit PoE+ (370W) et 4 uplinks SFP.", "Cisco", "cisco-2960x.jpg"),
-            ("Cisco Catalyst 9200L 48-Port PoE+", "Routage & switching", "Commutateur entreprise haute densité : 48 ports Gigabit PoE+ (740W) et 4x 1G SFP.", "Cisco", "cisco-c9200l.jpg"),
-            ("MikroTik Cloud Router Switch CRS326", "Routage & switching", "Switch rackable 1U : 24 ports Gigabit Ethernet et 2 cages 10G SFP+ (Dual Boot SwOS/RouterOS).", "MikroTik", "mikrotik-crs326.jpg"),
-            ("Soudeuse Fibre Optique Signal Fire AI-9", "Fibre optique & FTTH", "Soudeuse à 6 moteurs avec alignement cœur à cœur, soudure 5s, VFL et wattmètre intégrés.", "Signal Fire", "signalfire-ai9.jpg"),
-            ("Réflectomètre Optique OTDR Portable", "Fibre optique & FTTH", "Testeur de liaison fibre optique 1310/1550 nm avec écran tactile couleur et localisation de défauts.", "Multi-marques", "otdr-fibre.jpg"),
-            ("Module SFP+ 10Gbps Fibre Optique (Paire)", "Fibre optique & FTTH", "Transceivers optiques 10GBASE-SR/LR connecteur LC duplex compatibles MikroTik, Cisco et Ubiquiti.", "Multi-marques", "module-sfp-10g.jpg"),
-            ("Câble Fibre Optique Monomode G.652D", "Fibre optique & FTTH", "Câble optique extérieur/intérieur haute résistance pour déploiement backbone et réseaux FTTH.", "Multi-marques", "cable-fibre-ftth.jpg"),
-            ("Borne Wi-Fi 6 Ubiquiti UniFi U6 Pro", "Wi-Fi & radio", "Point d'accès plafond Dual-Band Wi-Fi 6 (5.3 Gbps), idéal pour bureaux et hôtels haute densité.", "Ubiquiti", "unifi-u6-pro.jpg"),
-            ("Borne Wi-Fi 7 Ubiquiti UniFi U7 Pro", "Wi-Fi & radio", "Point d'accès nouvelle génération Tri-Band Wi-Fi 7 (6 GHz) avec port uplink 2.5GbE PoE+.", "Ubiquiti", "unifi-u7-pro.jpg"),
-            ("Téléphone IP Gigabit Yealink SIP-T46U", "Serveurs & VoIP", "Poste téléphonique VoIP exécutif avec écran couleur 4.3\", 16 comptes SIP et double port GbE PoE.", "Yealink", "yealink-t46u.jpg"),
-            ("Serveur Rack 1U Dell PowerEdge R640", "Serveurs & VoIP", "Serveur datacenter 1U bi-processeur avec alimentation redondante pour virtualisation et cœur télécom.", "Dell EMC", "dell-r640.jpg"),
-            ("Caméra IP Dôme PoE 4MP IR", "Serveurs & VoIP", "Caméra de vidéosurveillance réseau 4 Mégapixels vision nocturne infrarouge, étanche IP67, PoE.", "Hikvision", "hikvision-cam.jpg"),
-            ("Baie Murale 19\" 12U Porte Vitrée", "Serveurs & VoIP", "Coffret réseau mural 19 pouces 12U avec porte vitrée verrouillable et panneaux latéraux amovibles.", "Multi-marques", "baie-reseau-12u.jpg"),
-        ]
-        db.executemany(
-            "INSERT INTO products (name, category, description, brand, image) VALUES (?, ?, ?, ?, ?)",
-            demo,
+
+def get_database_url() -> str:
+    url = os.environ.get("DATABASE_URL", "").strip()
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://") :]
+    return url
+
+
+def is_postgres() -> bool:
+    return bool(get_database_url())
+
+
+class DBConnectionWrapper:
+    """Unifie l'interface execute / commit / close entre SQLite et PostgreSQL."""
+
+    def __init__(self, conn, postgres: bool):
+        self._conn = conn
+        self._postgres = postgres
+
+    def _adapt_query(self, query: str) -> str:
+        if not self._postgres:
+            return query
+        return query.replace("?", "%s")
+
+    def execute(self, query: str, params=()):
+        sql = self._adapt_query(query)
+        cur = self._conn.cursor()
+        cur.execute(sql, params)
+        return cur
+
+    def commit(self):
+        self._conn.commit()
+
+    def close(self):
+        self._conn.close()
+
+
+def get_db() -> DBConnectionWrapper:
+    db_url = get_database_url()
+    if db_url:
+        if psycopg is None:
+            raise RuntimeError("psycopg est requis lorsque DATABASE_URL est défini.")
+        conn = psycopg.connect(db_url, row_factory=dict_row)
+        return DBConnectionWrapper(conn, postgres=True)
+
+    INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(SQLITE_PATH)
+    conn.row_factory = sqlite3.Row
+    return DBConnectionWrapper(conn, postgres=False)
+
+
+def init_db():
+    db = get_db()
+    if is_postgres():
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS products (
+                id SERIAL PRIMARY KEY,
+                name TEXT NOT NULL,
+                brand TEXT NOT NULL,
+                category TEXT NOT NULL,
+                specs TEXT NOT NULL,
+                price_fcfa INTEGER NOT NULL,
+                badge_type TEXT NOT NULL DEFAULT 'stock_dakar',
+                image_url TEXT NOT NULL DEFAULT '/static/img/default-network.png',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
         )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS quotes (
+                id SERIAL PRIMARY KEY,
+                company_name TEXT NOT NULL,
+                contact_name TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                email TEXT,
+                equipment_needed TEXT NOT NULL,
+                quantity INTEGER NOT NULL DEFAULT 1,
+                urgency TEXT NOT NULL DEFAULT 'Standard',
+                notes TEXT,
+                status TEXT NOT NULL DEFAULT 'Nouveau',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+    else:
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS products (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                brand TEXT NOT NULL,
+                category TEXT NOT NULL,
+                specs TEXT NOT NULL,
+                price_fcfa INTEGER NOT NULL,
+                badge_type TEXT NOT NULL DEFAULT 'stock_dakar',
+                image_url TEXT NOT NULL DEFAULT '/static/img/default-network.png',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS quotes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                company_name TEXT NOT NULL,
+                contact_name TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                email TEXT,
+                equipment_needed TEXT NOT NULL,
+                quantity INTEGER NOT NULL DEFAULT 1,
+                urgency TEXT NOT NULL DEFAULT 'Standard',
+                notes TEXT,
+                status TEXT NOT NULL DEFAULT 'Nouveau',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
+        )
+
+    # Catalogue initial B2B si la table est vide
+    row = db.execute("SELECT COUNT(*) AS cnt FROM products").fetchone()
+    count = row["cnt"] if isinstance(row, dict) else row[0]
+    if count == 0:
+        seed_products = [
+            (
+                "Cisco Catalyst 2960-X 24 Ports PoE+",
+                "Cisco",
+                "Switchs Managés",
+                "24x GbE PoE+ (370W), 4x SFP 1G, Stackable, Rack 1U",
+                385000,
+                "stock_dakar",
+                "/static/img/cisco-2960x.png",
+            ),
+            (
+                "MikroTik CCR2004-1G-12S+2XS",
+                "MikroTik",
+                "Routeurs Core / BGP",
+                "12x SFP+ 10G, 2x SFP28 25G, Double alimentation redondante",
+                490000,
+                "grade_a",
+                "/static/img/mikrotik-ccr2004.png",
+            ),
+            (
+                "Soudeuse Fibre Optique Signal Fire AI-9",
+                "Signal Fire",
+                "Fibre Optique & FTTH",
+                "Alignement cœur à cœur 6 moteurs, épissure 5s, OTDR/VFL intégré",
+                650000,
+                "stock_dakar",
+                "/static/img/signalfire-ai9.png",
+            ),
+            (
+                "Cisco ISR 4331 Security Bundle",
+                "Cisco",
+                "Routeurs Entreprise",
+                "3x GE, 2x NIM, Throughput 100-300 Mbps, VPN IPsec",
+                540000,
+                "express_europe",
+                "/static/img/cisco-isr4331.png",
+            ),
+        ]
+        for prod in seed_products:
+            db.execute(
+                """
+                INSERT INTO products (name, brand, category, specs, price_fcfa, badge_type, image_url)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                prod,
+            )
+
     db.commit()
     db.close()
