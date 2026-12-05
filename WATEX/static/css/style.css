@@ -69,9 +69,10 @@ h1, h2, h3, p {
 .site-header nav {
   display: flex;
   align-items: center;
-  gap: 30px;
+  gap: 24px;
   font-size: 14px;
   font-weight: 650;
+  flex-wrap: wrap;
 }
 
 .site-header nav a {
@@ -81,6 +82,15 @@ h1, h2, h3, p {
 .site-header nav a:hover,
 .text-link:hover {
   color: var(--blue);
+}
+
+.nav-user {
+  color: var(--navy);
+  font-weight: 700;
+  background: var(--pale);
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
 }
 
 .nav-cta {
@@ -93,6 +103,20 @@ h1, h2, h3, p {
 
 .nav-cta:hover {
   background: var(--blue);
+  color: var(--white) !important;
+}
+
+.nav-admin {
+  border: 1px solid var(--navy);
+  color: var(--navy);
+  padding: 10px 15px;
+  border-radius: 7px;
+  font-weight: 750;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nav-admin:hover {
+  background: var(--navy);
   color: var(--white) !important;
 }
 
@@ -156,7 +180,9 @@ h1, h2, h3, p {
   margin: 28px 0;
 }
 
-.btn {
+.btn.primary,
+.btn.secondary,
+.btn.white {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -169,7 +195,9 @@ h1, h2, h3, p {
   transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.btn:hover {
+.btn.primary:hover,
+.btn.secondary:hover,
+.btn.white:hover {
   transform: translateY(-1px);
 }
 
@@ -684,18 +712,4 @@ h1, h2, h3, p {
   .page-hero {
     padding: 45px 0;
   }
-}
-
-.nav-admin {
-  border: 1px solid var(--navy);
-  color: var(--navy);
-  padding: 10px 15px;
-  border-radius: 7px;
-  font-weight: 750;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.nav-admin:hover {
-  background: var(--navy);
-  color: #fff !important;
 }
