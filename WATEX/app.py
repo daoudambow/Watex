@@ -12,6 +12,7 @@ from flask import (
     flash,
     abort,
 )
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.security import check_password_hash, generate_password_hash
 from database import get_db, init_db
 
@@ -59,7 +60,20 @@ def validate_csrf():
         abort(403, description="Jeton CSRF invalide ou expiré.")
 
 
-def send_confirmation_email(to_email: str, full_name: str) -> bool:
+def generate_verification_token(email: str) -> str:
+    serializer = URLSafeTimedSerializer(app.secret_key)
+    return serializer.dumps(email, salt="watex-email-verify")
+
+
+def confirm_verification_token(token: str, max_age: int = 1800) -> str | None:
+    serializer = URLSafeTimedSerializer(app.secret_key)
+    try:
+        return serializer.loads(token, salt="watex-email-verify", max_age=max_age)
+    except (SignatureExpired, BadSignature):
+        return None
+
+
+def send_verification_email(to_email: str, full_name: str, verify_url: str) -> bool:
     host = os.getenv("MAIL_SERVER", "").strip()
     port = int(os.getenv("MAIL_PORT", "587"))
     user = os.getenv("MAIL_USERNAME", "").strip()
@@ -67,26 +81,83 @@ def send_confirmation_email(to_email: str, full_name: str) -> bool:
     sender = os.getenv("MAIL_DEFAULT_SENDER", user).strip()
 
     if not host or not user or not password or not sender:
+        app.logger.error("Configuration SMTP incomplète (MAIL_SERVER/USERNAME/PASSWORD).")
         return False
 
+    site_url = url_for("index", _external=True)
+
     msg = EmailMessage()
-    msg["Subject"] = "Confirmation de votre inscription — WATEX"
+    msg["Subject"] = "Confirmez votre adresse e-mail — Bienvenue chez WATEX"
     msg["From"] = sender
     msg["To"] = to_email
+
     msg.set_content(
         f"Bonjour {full_name},\n\n"
-        "Votre compte WATEX a bien été créé. Vous pouvez désormais vous connecter "
-        "pour demander une cotation ou passer commande.\n\n"
-        "Cordialement,\nL'équipe WATEX"
+        "Bienvenue sur WATEX !\n\n"
+        "Merci d'avoir créé votre compte sur notre plateforme. WATEX accompagne les "
+        "entreprises, institutions et intégrateurs au Sénégal et en Afrique de l'Ouest "
+        "dans le déploiement de leurs équipements réseaux, télécoms et infrastructures IT : "
+        "matériel disponible en stock à Dakar (livraison 24h), commandes Express Europe "
+        "(5 à 7 jours) et équipements reconditionnés certifiés Grade A.\n\n"
+        "Pour confirmer que cette adresse e-mail vous appartient et activer votre compte, "
+        "cliquez sur le lien suivant (valable 30 minutes) :\n\n"
+        f"{verify_url}\n\n"
+        "--- Informations & Localisation ---\n"
+        f"Site officiel : {site_url}\n"
+        "Siège & Logistique : Dakar, Sénégal\n"
+        f"Support WhatsApp : +{WHATSAPP_NUMBER}\n\n"
+        "Si vous n'êtes pas à l'origine de cette inscription, vous pouvez ignorer cet e-mail.\n\n"
+        "Cordialement,\n"
+        "L'équipe WATEX — Solutions Réseaux & Infrastructures IT (Sénégal)"
+    )
+
+    msg.add_alternative(
+        f"""
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; color: #1f2937; line-height: 1.6; border: 1px solid #e5e7eb; border-radius: 8px; padding: 24px;">
+            <h2 style="color: #0f4c81; margin-top: 0;">Bienvenue chez WATEX, {full_name} !</h2>
+            <p>
+                Nous sommes ravis de vous accueillir sur <strong>WATEX</strong>, votre partenaire B2B
+                spécialisé dans les équipements <strong>réseaux, télécoms et infrastructures informatiques</strong>
+                au Sénégal et en Afrique de l'Ouest.
+            </p>
+            <p>
+                <strong>Pourquoi utiliser notre plateforme ?</strong><br>
+                WATEX vous permet d'accéder rapidement à du matériel professionnel fiable — en
+                <strong>stock immédiat à Dakar (livraison 24h)</strong>, sur
+                <strong>commande Express Europe (5 à 7 jours)</strong> ou en
+                <strong>reconditionné certifié Grade A</strong> — et d'obtenir des cotations B2B sur mesure rapidement.
+            </p>
+            <div style="text-align: center; margin: 28px 0;">
+                <a href="{verify_url}"
+                   style="background-color: #0f4c81; color: #ffffff; padding: 14px 26px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                    Confirmer mon adresse e-mail
+                </a>
+            </div>
+            <p style="font-size: 13px; color: #6b7280;">
+                Ce lien est personnel et expire dans <strong>30 minutes</strong>. Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br>
+                <a href="{verify_url}" style="color: #0f4c81;">{verify_url}</a>
+            </p>
+            <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;">
+            <p style="font-size: 13px; color: #4b5563; margin-bottom: 0;">
+                <strong>WATEX Sénégal</strong> — Dakar, Sénégal<br>
+                Site web : <a href="{site_url}" style="color: #0f4c81;">{site_url}</a><br>
+                Assistance B2B & WhatsApp : +{WHATSAPP_NUMBER}
+            </p>
+        </div>
+        """,
+        subtype="html",
     )
 
     try:
-        with smtplib.SMTP(host, port, timeout=10) as server:
+        with smtplib.SMTP(host, port, timeout=15) as server:
+            server.ehlo()
             server.starttls()
+            server.ehlo()
             server.login(user, password)
             server.send_message(msg)
         return True
-    except Exception:
+    except Exception as exc:
+        app.logger.exception("Échec envoi e-mail de vérification à %s : %s", to_email, exc)
         return False
 
 
@@ -97,7 +168,7 @@ def get_current_user():
     db = _open_db()
     try:
         return db.execute(
-            "SELECT id, full_name, company, email, phone, country FROM users WHERE id = ?",
+            "SELECT id, full_name, company, email, phone, country, is_verified FROM users WHERE id = ?",
             (user_id,),
         ).fetchone()
     finally:
@@ -229,28 +300,88 @@ def register():
 
             db.execute(
                 """
-                INSERT INTO users (full_name, company, email, phone, country, password_hash)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO users (full_name, company, email, phone, country, password_hash, is_verified)
+                VALUES (?, ?, ?, ?, ?, ?, 0)
                 """,
                 (full_name, company, email, phone, country, password_hash),
             )
             db.commit()
-            user = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
         finally:
             db.close()
 
-        sent = send_confirmation_email(email, full_name)
-        if user:
-            session["user_id"] = user["id"]
-            session["_csrf_token"] = secrets.token_hex(24)
+        token = generate_verification_token(email)
+        verify_url = url_for("verify_email", token=token, _external=True)
+        sent = send_verification_email(email, full_name, verify_url)
 
         if sent:
-            flash("Inscription réussie ! Un email de confirmation vous a été envoyé.", "success")
+            flash(
+                "Compte créé ! Un e-mail de bienvenue avec un lien de confirmation (valable 30 min) "
+                "a été envoyé à votre adresse. Cliquez dessus pour activer votre compte.",
+                "success",
+            )
         else:
-            flash("Inscription réussie ! Votre compte est actif (email de confirmation non configuré ou indisponible).", "success")
-        return redirect(url_for("quote"))
+            flash(
+                "Compte créé, mais l'envoi de l'e-mail de confirmation a échoué. "
+                "Vérifiez votre adresse ou réessayez depuis la page de connexion.",
+                "error",
+            )
+        return redirect(url_for("login"))
 
     return render_template("register.html")
+
+
+@app.route("/verify/<token>")
+def verify_email(token: str):
+    email = confirm_verification_token(token, max_age=1800)
+    if not email:
+        flash("Le lien de confirmation est invalide ou a expiré (30 min). Demandez un nouveau lien.", "error")
+        return redirect(url_for("resend_verification"))
+
+    db = _open_db()
+    try:
+        user = db.execute("SELECT id, full_name, is_verified FROM users WHERE email = ?", (email,)).fetchone()
+        if not user:
+            flash("Aucun compte associé à ce lien.", "error")
+            return redirect(url_for("register"))
+
+        if not user["is_verified"]:
+            db.execute("UPDATE users SET is_verified = 1 WHERE id = ?", (user["id"],))
+            db.commit()
+
+        session["user_id"] = user["id"]
+        session["_csrf_token"] = secrets.token_hex(24)
+    finally:
+        db.close()
+
+    flash(f"Adresse e-mail confirmée ! Bienvenue sur WATEX, {user['full_name']}.", "success")
+    return redirect(url_for("quote"))
+
+
+@app.route("/resend-verification", methods=["GET", "POST"])
+def resend_verification():
+    if request.method == "POST":
+        validate_csrf()
+        email = request.form.get("email", "").strip().lower()
+        db = _open_db()
+        try:
+            user = db.execute(
+                "SELECT full_name, is_verified FROM users WHERE email = ?", (email,)
+            ).fetchone()
+        finally:
+            db.close()
+
+        if user and not user["is_verified"]:
+            token = generate_verification_token(email)
+            verify_url = url_for("verify_email", token=token, _external=True)
+            send_verification_email(email, user["full_name"], verify_url)
+
+        flash(
+            "Si un compte non vérifié existe pour cette adresse, un nouveau lien de confirmation vient d'être envoyé.",
+            "success",
+        )
+        return redirect(url_for("login"))
+
+    return render_template("login.html", next_url="")
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -268,13 +399,21 @@ def login():
         db = _open_db()
         try:
             user = db.execute(
-                "SELECT id, full_name, email, password_hash FROM users WHERE email = ?",
+                "SELECT id, full_name, email, password_hash, is_verified FROM users WHERE email = ?",
                 (email,),
             ).fetchone()
         finally:
             db.close()
 
         if user and check_password_hash(user["password_hash"], password):
+            if not user["is_verified"]:
+                flash(
+                    "Votre adresse e-mail n'est pas encore confirmée. "
+                    "Cliquez sur le lien reçu par e-mail avant de vous connecter.",
+                    "error",
+                )
+                return redirect(url_for("login"))
+
             session["user_id"] = user["id"]
             session["_csrf_token"] = secrets.token_hex(24)
             flash(f"Bienvenue {user['full_name']}, vous êtes connecté.", "success")
