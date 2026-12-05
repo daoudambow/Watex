@@ -32,6 +32,8 @@ ADMIN_PASS = os.environ.get("ADMIN_PASS", "")
 ADMIN_PASS_HASH = os.environ.get("ADMIN_PASS_HASH", "")
 WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "221771434837")
 
+STATUSES = ["Nouveau", "En cours", "Envoyé", "Archivé"]
+
 BADGE_CATALOG = {
     "stock_dakar": {
         "label": "🟢 En Stock Dakar (Livraison 24h)",
@@ -193,6 +195,7 @@ def inject_globals():
         "badge_catalog": BADGE_CATALOG,
         "whatsapp_number": WHATSAPP_NUMBER,
         "current_user": get_current_user(),
+        "statuses": STATUSES,
     }
 
 
@@ -506,18 +509,29 @@ def admin_login():
 @app.route("/admin")
 @admin_required
 def admin_dashboard():
+    status_filter = request.args.get("status", "").strip()
     db = _open_db()
     try:
-        quotations = db.execute("SELECT * FROM quotations ORDER BY id DESC").fetchall()
+        all_quotations = db.execute("SELECT * FROM quotations ORDER BY id DESC").fetchall()
         products = db.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
     finally:
         db.close()
 
+    if status_filter and status_filter in STATUSES:
+        quotations = [
+            q for q in all_quotations if (q["status"] or "").strip() == status_filter
+        ]
+    else:
+        status_filter = ""
+        quotations = all_quotations
+
     stats = {
-        "total": len(quotations),
-        "nouveau": sum(1 for q in quotations if (q["status"] or "").strip() == "Nouveau"),
-        "en_cours": sum(1 for q in quotations if (q["status"] or "").strip() == "En cours"),
-        "envoye": sum(1 for q in quotations if (q["status"] or "").strip() in ("Envoyé", "Envoyée")),
+        "total": len(all_quotations),
+        "nouveau": sum(1 for q in all_quotations if (q["status"] or "").strip() == "Nouveau"),
+        "en_cours": sum(1 for q in all_quotations if (q["status"] or "").strip() == "En cours"),
+        "envoye": sum(
+            1 for q in all_quotations if (q["status"] or "").strip() in ("Envoyé", "Envoyée")
+        ),
     }
 
     return render_template(
@@ -526,6 +540,8 @@ def admin_dashboard():
         quotations=quotations,
         products=products,
         stats=stats,
+        status_filter=status_filter,
+        statuses=STATUSES,
     )
 
 
@@ -562,18 +578,87 @@ def admin_add_product():
     return redirect(url_for("admin_dashboard"))
 
 
+@app.route("/admin/products/<int:product_id>/edit", methods=["POST"])
+@admin_required
+def admin_edit_product(product_id: int):
+    validate_csrf()
+    name = request.form.get("name", "").strip()
+    category = request.form.get("category", "Routage & switching").strip()
+    description = request.form.get("description", "").strip()
+    brand = request.form.get("brand", "Multi-marques").strip()
+    image = request.form.get("image", "mikrotik-rb5009.jpg").strip()
+    badge = request.form.get("badge", "stock_dakar").strip()
+    if badge not in BADGE_CATALOG:
+        badge = "stock_dakar"
+
+    if name and description:
+        db = _open_db()
+        try:
+            db.execute(
+                """
+                UPDATE products
+                SET name = ?, category = ?, description = ?, brand = ?, image = ?, badge = ?
+                WHERE id = ?
+                """,
+                (name, category, description, brand, image, badge, product_id),
+            )
+            db.commit()
+        finally:
+            db.close()
+        flash("Équipement mis à jour.", "success")
+    else:
+        flash("Nom et description du produit obligatoires.", "error")
+
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/products/<int:product_id>/delete", methods=["POST"])
+@admin_required
+def admin_delete_product(product_id: int):
+    validate_csrf()
+    db = _open_db()
+    try:
+        db.execute("DELETE FROM products WHERE id = ?", (product_id,))
+        db.commit()
+    finally:
+        db.close()
+    flash("Équipement supprimé du catalogue.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
 @app.route("/admin/quotations/<int:quote_id>/status", methods=["POST"])
 @admin_required
 def admin_update_quotation_status(quote_id: int):
     validate_csrf()
     status = request.form.get("status", "Nouveau").strip()
+    admin_note = request.form.get("admin_note", "").strip()
     db = _open_db()
     try:
-        db.execute("UPDATE quotations SET status = ? WHERE id = ?", (status, quote_id))
+        if "admin_note" in request.form:
+            db.execute(
+                "UPDATE quotations SET status = ?, admin_note = ? WHERE id = ?",
+                (status, admin_note, quote_id),
+            )
+        else:
+            db.execute("UPDATE quotations SET status = ? WHERE id = ?", (status, quote_id))
         db.commit()
     finally:
         db.close()
-    flash("Statut de la cotation mis à jour.", "success")
+    flash("Cotation mise à jour.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/quotations/<int:quote_id>/delete", methods=["POST"])
+@admin_required
+def admin_delete_quotation(quote_id: int):
+    validate_csrf()
+    db = _open_db()
+    try:
+        db.execute("DELETE FROM quotations WHERE id = ?", (quote_id,))
+        db.commit()
+    finally:
+        db.close()
+    flash("Demande de cotation supprimée.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
