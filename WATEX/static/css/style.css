@@ -9,7 +9,9 @@
   --line: #e4edf4;
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -483,10 +485,13 @@ h1, h2, h3, p {
 }
 
 .quote-form label {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   font-size: 13px;
   font-weight: 750;
   margin-bottom: 16px;
+  min-width: 0;
 }
 
 .quote-form input,
@@ -497,10 +502,10 @@ h1, h2, h3, p {
   padding: 12px 13px;
   border: 1px solid #cbd8e5;
   border-radius: 7px;
-  margin-top: 7px;
   font: inherit;
   font-weight: 400;
   background: var(--white);
+  color: var(--ink);
   outline: none;
 }
 
@@ -515,6 +520,12 @@ h1, h2, h3, p {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 15px;
+  margin-bottom: 16px;
+  align-items: start;
+}
+
+.form-row label {
+  margin-bottom: 0;
 }
 
 .full {
@@ -674,6 +685,7 @@ h1, h2, h3, p {
     padding: 45px 0;
   }
 }
+
 .nav-admin {
   border: 1px solid var(--navy);
   color: var(--navy);
