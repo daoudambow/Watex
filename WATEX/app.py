@@ -512,11 +512,20 @@ def admin_dashboard():
         products = db.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
     finally:
         db.close()
+
+    stats = {
+        "total": len(quotations),
+        "nouveau": sum(1 for q in quotations if (q["status"] or "").strip() == "Nouveau"),
+        "en_cours": sum(1 for q in quotations if (q["status"] or "").strip() == "En cours"),
+        "envoye": sum(1 for q in quotations if (q["status"] or "").strip() in ("Envoyé", "Envoyée")),
+    }
+
     return render_template(
         "admin.html",
         login_mode=False,
         quotations=quotations,
         products=products,
+        stats=stats,
     )
 
 
