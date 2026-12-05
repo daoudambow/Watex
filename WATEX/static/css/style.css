@@ -57,12 +57,20 @@ h1, h2, h3, p {
   align-items: center;
   justify-content: space-between;
   min-height: 82px;
+  gap: 20px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .brand img {
   display: block;
-  width: 160px;
-  height: 62px;
+  width: auto;
+  max-width: 150px;
+  height: 54px;
   object-fit: contain;
 }
 
@@ -70,12 +78,15 @@ h1, h2, h3, p {
   display: flex;
   align-items: center;
   gap: 24px;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 600;
   flex-wrap: wrap;
 }
 
 .site-header nav a {
+  text-decoration: none;
+  font-weight: 600;
   transition: color 0.15s ease;
 }
 
@@ -95,9 +106,10 @@ h1, h2, h3, p {
 
 .nav-cta {
   background: var(--navy);
-  color: var(--white);
-  padding: 12px 18px;
+  color: var(--white) !important;
+  padding: 11px 18px;
   border-radius: 7px;
+  font-weight: 600;
   transition: background-color 0.15s ease;
 }
 
@@ -108,10 +120,10 @@ h1, h2, h3, p {
 
 .nav-admin {
   border: 1px solid var(--navy);
-  color: var(--navy);
-  padding: 10px 15px;
+  color: var(--navy) !important;
+  padding: 9px 15px;
   border-radius: 7px;
-  font-weight: 750;
+  font-weight: 600;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
@@ -662,7 +674,8 @@ h1, h2, h3, p {
     gap: 12px;
   }
   .brand img {
-    width: 120px;
+    max-width: 120px;
+    height: 46px;
   }
 }
 
