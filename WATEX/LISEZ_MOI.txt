@@ -1,0 +1,18 @@
+WATEX - fichiers corriges
+
+1. Sauvegarde tout ton dossier WATEX, surtout instance/watex.sqlite.
+2. Remplace app.py et database.py a la racine de WATEX.
+3. Remplace templates/admin.html et templates/devis.html.
+4. Remplace requirements.txt.
+5. Copie .env.example en .env puis modifie SECRET_KEY et ADMIN_PASS.
+6. Depuis le dossier WATEX, active ton environnement virtuel puis lance :
+   pip install -r requirements.txt
+   python -m py_compile app.py
+   python -m py_compile database.py
+   python app.py
+7. Ouvre http://127.0.0.1:5000/admin/login
+
+Ne supprime pas instance/watex.sqlite : la migration ajoute automatiquement la colonne admin_note sans effacer les produits et cotations existants.
+Les autres pages publiques (index.html, catalogue.html, about.html, base.html et 404.html) sont a conserver : leur contenu complet n'etait pas fourni dans le code source partage.
+Les photos envoyees par l'administration seront stockees dans static/img/products.
+La cle et le mot de passe du fichier .env.example sont des exemples : change-les avant tout deploiement public.
