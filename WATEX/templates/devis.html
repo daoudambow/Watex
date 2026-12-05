@@ -22,29 +22,29 @@
       <div class="form-row">
         <label>
           Nom complet *
-          <input name="name" required>
+          <input name="name" value="{{ user.full_name if user else '' }}" required>
         </label>
         <label>
           Entreprise
-          <input name="company">
+          <input name="company" value="{{ user.company if user else '' }}">
         </label>
       </div>
 
       <div class="form-row">
         <label>
           Email professionnel *
-          <input type="email" name="email" required>
+          <input type="email" name="email" value="{{ user.email if user else '' }}" required>
         </label>
         <label>
           Téléphone / WhatsApp
-          <input name="phone">
+          <input name="phone" value="{{ user.phone if user else '' }}">
         </label>
       </div>
 
       <div class="form-row">
         <label>
           Pays
-          <input name="country" value="Sénégal">
+          <input name="country" value="{{ user.country if user and user.country else 'Sénégal' }}">
         </label>
         <label>
           Équipement recherché *

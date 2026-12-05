@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Connexion — WATEX{% endblock %}
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">ESPACE CLIENT WATEX</span>
+    <h1>Connexion</h1>
+    <p>Connectez-vous à votre compte pour demander une cotation ou passer commande.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container form-layout">
+    <div class="form-intro">
+      <h2>Accédez à vos demandes WATEX</h2>
+      <p>Utilisez l'adresse e-mail et le mot de passe renseignés lors de votre inscription.</p>
+    </div>
+
+    <form method="post" action="{{ url_for('login') }}" class="quote-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+      <label>
+        Email professionnel *
+        <input type="email" name="email" required>
+      </label>
+
+      <label>
+        Mot de passe *
+        <input type="password" name="password" required>
+      </label>
+
+      <button class="btn primary full" type="submit">Se connecter</button>
+
+      <p class="small-note">
+        Pas encore de compte ? <a class="text-link" href="{{ url_for('register') }}">Créer un compte</a>.
+      </p>
+    </form>
+  </div>
+</section>
+{% endblock %}

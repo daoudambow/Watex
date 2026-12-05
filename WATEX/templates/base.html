@@ -17,11 +17,33 @@
         <a href="{{ url_for('catalogue') }}">Catalogue</a>
         <a href="{{ url_for('about') }}">À propos</a>
         <a class="nav-cta" href="{{ url_for('quote') }}">Demander un devis</a>
+        {% if current_user %}
+          <span class="nav-user">{{ current_user.full_name }}</span>
+          <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn secondary" style="padding:9px 14px;font-size:13px;">Déconnexion</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('login') }}">Connexion</a>
+          <a href="{{ url_for('register') }}" class="nav-admin">S'inscrire</a>
+        {% endif %}
       </nav>
     </div>
   </header>
 
   <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="container" style="padding-top: 18px;">
+          {% for category, message in messages %}
+            <div class="notice {{ category if category in ['success', 'error'] else 'success' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
     {% block content %}{% endblock %}
   </main>
 
