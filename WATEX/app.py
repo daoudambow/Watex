@@ -99,7 +99,6 @@ def init_db():
         if "user_id" not in quote_cols:
             db.execute("ALTER TABLE quotations ADD COLUMN user_id INTEGER")
 
-        # Exemple initial uniquement si le catalogue est vide.
         count = db.execute("SELECT COUNT(*) FROM products").fetchone()[0]
         if count == 0:
             db.executemany("""
@@ -491,6 +490,8 @@ def logout():
 
 
 @app.route("/devis", methods=["GET", "POST"])
+@app.route("/demander-un-devis", methods=["GET", "POST"])
+@app.route("/quote", methods=["GET", "POST"], endpoint="quote")
 @login_required
 def devis():
     current = get_current_user()
