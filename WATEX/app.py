@@ -146,6 +146,7 @@ def about():
 
 @app.route("/demander-un-devis", methods=["GET", "POST"])
 @app.route("/devis", methods=["GET", "POST"])
+@app.route("/quote", methods=["GET", "POST"], endpoint="quote")
 def devis():
     selected_product = request.args.get("produit", "").strip()
     if request.method == "POST":
@@ -177,7 +178,7 @@ def devis():
             db.close()
 
         flash("Votre demande de cotation B2B a été enregistrée. Notre équipe vous répond sous 2h.", "success")
-        return redirect(url_for("devis"))
+        return redirect(url_for("quote"))
 
     return render_template("devis.html", selected_product=selected_product)
 
