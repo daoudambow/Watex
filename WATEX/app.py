@@ -2,15 +2,18 @@ import os
 import csv
 import io
 import secrets
+import smtplib
 import sqlite3
+from email.message import EmailMessage
 from functools import wraps
 from pathlib import Path
 from datetime import datetime
 from flask import (
     Flask, render_template, request, redirect, url_for, session, flash,
-    abort, send_file, current_app
+    abort, send_file
 )
-from werkzeug.security import check_password_hash
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
 
@@ -28,6 +31,12 @@ app.config["UPLOAD_FOLDER"] = str(UPLOAD_DIR)
 app.config["ADMIN_USER"] = os.getenv("ADMIN_USER", "admin")
 app.config["ADMIN_PASS"] = os.getenv("ADMIN_PASS", "")
 app.config["ADMIN_PASS_HASH"] = os.getenv("ADMIN_PASS_HASH", "")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+if os.environ.get("RENDER"):
+    app.config["SESSION_COOKIE_SECURE"] = True
+
+WHATSAPP_NUMBER = os.getenv("WHATSAPP_NUMBER", "221771434837").strip()
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
@@ -56,8 +65,20 @@ def init_db():
             active INTEGER NOT NULL DEFAULT 1,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            full_name TEXT NOT NULL,
+            company TEXT DEFAULT '',
+            email TEXT NOT NULL UNIQUE,
+            phone TEXT DEFAULT '',
+            country TEXT NOT NULL DEFAULT 'Sénégal',
+            password_hash TEXT NOT NULL,
+            is_verified INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
         CREATE TABLE IF NOT EXISTS quotations (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
             name TEXT NOT NULL,
             email TEXT NOT NULL,
             phone TEXT DEFAULT '',
@@ -70,6 +91,14 @@ def init_db():
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         """)
+        user_cols = [r[1] for r in db.execute("PRAGMA table_info(users)").fetchall()]
+        if "is_verified" not in user_cols:
+            db.execute("ALTER TABLE users ADD COLUMN is_verified INTEGER NOT NULL DEFAULT 0")
+
+        quote_cols = [r[1] for r in db.execute("PRAGMA table_info(quotations)").fetchall()]
+        if "user_id" not in quote_cols:
+            db.execute("ALTER TABLE quotations ADD COLUMN user_id INTEGER")
+
         # Exemple initial uniquement si le catalogue est vide.
         count = db.execute("SELECT COUNT(*) FROM products").fetchone()[0]
         if count == 0:
@@ -89,6 +118,17 @@ def csrf_token():
     return session["_csrf_token"]
 
 
+def get_current_user():
+    user_id = session.get("user_id")
+    if not user_id:
+        return None
+    with get_db() as db:
+        return db.execute(
+            "SELECT id, full_name, company, email, phone, country, is_verified FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+
+
 @app.context_processor
 def inject_globals():
     return {
@@ -101,6 +141,8 @@ def inject_globals():
             "Annulé": "cancelled",
         },
         "current_year": datetime.now().year,
+        "current_user": get_current_user(),
+        "whatsapp_number": WHATSAPP_NUMBER,
     }
 
 
@@ -113,6 +155,16 @@ def protect_post_requests():
             abort(400, description="Jeton de sécurité invalide. Rechargez la page et réessayez.")
 
 
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("user_id"):
+            flash("Veuillez vous inscrire ou vous connecter pour demander un devis.", "error")
+            return redirect(url_for("login", next=request.path))
+        return view(*args, **kwargs)
+    return wrapped
+
+
 def admin_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -120,6 +172,109 @@ def admin_required(view):
             return redirect(url_for("admin_login", next=request.path))
         return view(*args, **kwargs)
     return wrapped
+
+
+def generate_verification_token(email: str) -> str:
+    serializer = URLSafeTimedSerializer(app.config["SECRET_KEY"])
+    return serializer.dumps(email, salt="watex-email-verify")
+
+
+def confirm_verification_token(token: str, max_age: int = 1800) -> str | None:
+    serializer = URLSafeTimedSerializer(app.config["SECRET_KEY"])
+    try:
+        return serializer.loads(token, salt="watex-email-verify", max_age=max_age)
+    except (SignatureExpired, BadSignature):
+        return None
+
+
+def send_verification_email(to_email: str, full_name: str, verify_url: str) -> bool:
+    host = os.getenv("MAIL_SERVER", "").strip()
+    port = int(os.getenv("MAIL_PORT", "587"))
+    use_tls = os.getenv("MAIL_USE_TLS", "1").strip().lower() in ("1", "true", "yes", "on")
+    user = os.getenv("MAIL_USERNAME", "").strip()
+    password = os.getenv("MAIL_PASSWORD", "").strip()
+    sender = os.getenv("MAIL_DEFAULT_SENDER", user).strip()
+
+    if not host or not user or not password or not sender:
+        app.logger.error("Configuration SMTP incomplète (MAIL_SERVER/USERNAME/PASSWORD).")
+        return False
+
+    site_url = url_for("index", _external=True)
+
+    msg = EmailMessage()
+    msg["Subject"] = "Confirmez votre adresse e-mail — Bienvenue chez WATEX"
+    msg["From"] = sender
+    msg["To"] = to_email
+
+    msg.set_content(
+        f"Bonjour {full_name},\n\n"
+        "Bienvenue sur WATEX !\n\n"
+        "Merci d'avoir créé votre compte sur notre plateforme. WATEX accompagne les "
+        "entreprises, institutions et intégrateurs au Sénégal et en Afrique de l'Ouest "
+        "dans le déploiement de leurs équipements réseaux, télécoms et infrastructures IT : "
+        "matériel disponible en stock à Dakar (livraison 24h), commandes Express Europe "
+        "(5 à 7 jours) et équipements reconditionnés certifiés Grade A.\n\n"
+        "Pour confirmer que cette adresse e-mail vous appartient et activer votre compte, "
+        "cliquez sur le lien suivant (valable 30 minutes) :\n\n"
+        f"{verify_url}\n\n"
+        "--- Informations & Localisation ---\n"
+        f"Site officiel : {site_url}\n"
+        "Siège & Logistique : Dakar, Sénégal\n"
+        f"Support WhatsApp : +{WHATSAPP_NUMBER}\n\n"
+        "Si vous n'êtes pas à l'origine de cette inscription, vous pouvez ignorer cet e-mail.\n\n"
+        "Cordialement,\n"
+        "L'équipe WATEX — Solutions Réseaux & Infrastructures IT (Sénégal)"
+    )
+
+    msg.add_alternative(
+        f"""
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; color: #1f2937; line-height: 1.6; border: 1px solid #e5e7eb; border-radius: 8px; padding: 24px;">
+            <h2 style="color: #0f4c81; margin-top: 0;">Bienvenue chez WATEX, {full_name} !</h2>
+            <p>
+                Nous sommes ravis de vous accueillir sur <strong>WATEX</strong>, votre partenaire B2B
+                spécialisé dans les équipements <strong>réseaux, télécoms et infrastructures informatiques</strong>
+                au Sénégal et en Afrique de l'Ouest.
+            </p>
+            <p>
+                <strong>Pourquoi utiliser notre plateforme ?</strong><br>
+                WATEX vous permet d'accéder rapidement à du matériel professionnel fiable — en
+                <strong>stock immédiat à Dakar (livraison 24h)</strong>, sur
+                <strong>commande Express Europe (5 à 7 jours)</strong> ou en
+                <strong>reconditionné certifié Grade A</strong> — et d'obtenir des cotations B2B sur mesure rapidement.
+            </p>
+            <div style="text-align: center; margin: 28px 0;">
+                <a href="{verify_url}"
+                   style="background-color: #0f4c81; color: #ffffff; padding: 14px 26px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                    Confirmer mon adresse e-mail
+                </a>
+            </div>
+            <p style="font-size: 13px; color: #6b7280;">
+                Ce lien est personnel et expire dans <strong>30 minutes</strong>. Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br>
+                <a href="{verify_url}" style="color: #0f4c81;">{verify_url}</a>
+            </p>
+            <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;">
+            <p style="font-size: 13px; color: #4b5563; margin-bottom: 0;">
+                <strong>WATEX Sénégal</strong> — Dakar, Sénégal<br>
+                Site web : <a href="{site_url}" style="color: #0f4c81;">{site_url}</a><br>
+                Assistance B2B & WhatsApp : +{WHATSAPP_NUMBER}
+            </p>
+        </div>
+        """,
+        subtype="html",
+    )
+
+    try:
+        with smtplib.SMTP(host, port, timeout=15) as server:
+            server.ehlo()
+            if use_tls:
+                server.starttls()
+                server.ehlo()
+            server.login(user, password)
+            server.send_message(msg)
+        return True
+    except Exception as exc:
+        app.logger.exception("Échec envoi e-mail de vérification à %s : %s", to_email, exc)
+        return False
 
 
 def allowed_file(filename):
@@ -186,17 +341,164 @@ def catalogue():
 
 
 @app.route("/about")
+@app.route("/a-propos")
 def about():
     return render_template("about.html")
 
 
-@app.route("/devis", methods=["GET", "POST"])
-def devis():
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if session.get("user_id"):
+        return redirect(url_for("devis"))
+
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip()
-        phone = request.form.get("phone", "").strip()
+        full_name = request.form.get("full_name", "").strip()
         company = request.form.get("company", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        phone = request.form.get("phone", "").strip()
+        country = request.form.get("country", "Sénégal").strip()
+        password = request.form.get("password", "")
+
+        if not full_name or not email or not password:
+            flash("Veuillez renseigner votre nom complet, votre adresse e-mail et un mot de passe.", "error")
+            return render_template("register.html")
+
+        password_hash = generate_password_hash(password)
+        with get_db() as db:
+            existing = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+            if existing:
+                flash("Un compte existe déjà avec cette adresse e-mail. Connectez-vous.", "error")
+                return redirect(url_for("login"))
+
+            db.execute(
+                """
+                INSERT INTO users (full_name, company, email, phone, country, password_hash, is_verified)
+                VALUES (?, ?, ?, ?, ?, ?, 0)
+                """,
+                (full_name, company, email, phone, country, password_hash),
+            )
+
+        token = generate_verification_token(email)
+        verify_url = url_for("verify_email", token=token, _external=True)
+        sent = send_verification_email(email, full_name, verify_url)
+
+        if sent:
+            flash(
+                "Compte créé ! Un e-mail de bienvenue avec un lien de confirmation (valable 30 min) "
+                "a été envoyé à votre adresse. Cliquez dessus pour activer votre compte.",
+                "success",
+            )
+        else:
+            flash(
+                "Compte créé, mais l'envoi de l'e-mail de confirmation a échoué. "
+                "Vérifiez votre adresse ou demandez un renvoi depuis la page de connexion.",
+                "error",
+            )
+        return redirect(url_for("login"))
+
+    return render_template("register.html")
+
+
+@app.route("/verify/<token>")
+def verify_email(token: str):
+    email = confirm_verification_token(token, max_age=1800)
+    if not email:
+        flash("Le lien de confirmation est invalide ou a expiré (30 min). Demandez un nouveau lien.", "error")
+        return redirect(url_for("resend_verification"))
+
+    with get_db() as db:
+        user = db.execute("SELECT id, full_name, is_verified FROM users WHERE email = ?", (email,)).fetchone()
+        if not user:
+            flash("Aucun compte associé à ce lien.", "error")
+            return redirect(url_for("register"))
+
+        if not user["is_verified"]:
+            db.execute("UPDATE users SET is_verified = 1 WHERE id = ?", (user["id"],))
+
+        session["user_id"] = user["id"]
+        session["_csrf_token"] = secrets.token_urlsafe(32)
+
+    flash(f"Adresse e-mail confirmée ! Bienvenue sur WATEX, {user['full_name']}.", "success")
+    return redirect(url_for("devis"))
+
+
+@app.route("/resend-verification", methods=["GET", "POST"])
+def resend_verification():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        with get_db() as db:
+            user = db.execute(
+                "SELECT full_name, is_verified FROM users WHERE email = ?", (email,)
+            ).fetchone()
+
+        if user and not user["is_verified"]:
+            token = generate_verification_token(email)
+            verify_url = url_for("verify_email", token=token, _external=True)
+            send_verification_email(email, user["full_name"], verify_url)
+
+        flash(
+            "Si un compte non vérifié existe pour cette adresse, un nouveau lien de confirmation vient d'être envoyé.",
+            "success",
+        )
+        return redirect(url_for("login"))
+
+    return render_template("login.html", next_url="")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("user_id"):
+        return redirect(url_for("devis"))
+
+    next_url = request.args.get("next", "")
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        next_url = request.form.get("next", "")
+
+        with get_db() as db:
+            user = db.execute(
+                "SELECT id, full_name, email, password_hash, is_verified FROM users WHERE email = ?",
+                (email,),
+            ).fetchone()
+
+        if user and check_password_hash(user["password_hash"], password):
+            if not user["is_verified"]:
+                flash(
+                    "Votre adresse e-mail n'est pas encore confirmée. "
+                    "Cliquez sur le lien reçu par e-mail avant de vous connecter.",
+                    "error",
+                )
+                return redirect(url_for("login"))
+
+            session["user_id"] = user["id"]
+            session["_csrf_token"] = secrets.token_urlsafe(32)
+            flash(f"Bienvenue {user['full_name']}, vous êtes connecté.", "success")
+            if next_url.startswith("/"):
+                return redirect(next_url)
+            return redirect(url_for("devis"))
+
+        flash("Adresse e-mail ou mot de passe incorrect.", "error")
+
+    return render_template("login.html", next_url=next_url)
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.pop("user_id", None)
+    flash("Vous êtes déconnecté.", "success")
+    return redirect(url_for("index"))
+
+
+@app.route("/devis", methods=["GET", "POST"])
+@login_required
+def devis():
+    current = get_current_user()
+    if request.method == "POST":
+        name = request.form.get("name", "").strip() or (current["full_name"] if current else "")
+        email = request.form.get("email", "").strip() or (current["email"] if current else "")
+        phone = request.form.get("phone", "").strip() or (current["phone"] if current else "")
+        company = request.form.get("company", "").strip() or (current["company"] if current else "")
         product = request.form.get("product", "").strip()
         message = request.form.get("message", "").strip()
         try:
@@ -208,16 +510,16 @@ def devis():
             return redirect(url_for("devis"))
         with get_db() as db:
             db.execute("""
-                INSERT INTO quotations (name, email, phone, company, product, quantity, message)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (name, email, phone, company, product, quantity, message))
+                INSERT INTO quotations (user_id, name, email, phone, company, product, quantity, message)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (session.get("user_id"), name, email, phone, company, product, quantity, message))
         flash("Votre demande de devis a bien été envoyée.", "success")
         return redirect(url_for("devis"))
     with get_db() as db:
         products = db.execute(
             "SELECT id, name FROM products WHERE active = 1 ORDER BY name"
         ).fetchall()
-    return render_template("devis.html", products=products)
+    return render_template("devis.html", products=products, user=current)
 
 
 @app.route("/admin", methods=["GET"])
