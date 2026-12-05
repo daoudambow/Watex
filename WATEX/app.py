@@ -1,680 +1,429 @@
-import csv, io, os, secrets, smtplib, uuid
-from email.message import EmailMessage
+import os
+import csv
+import io
+import secrets
+import sqlite3
 from functools import wraps
 from pathlib import Path
+from datetime import datetime
 from flask import (
-    Flask,
-    render_template,
-    request,
-    redirect,
-    url_for,
-    session,
-    flash,
-    abort,
+    Flask, render_template, request, redirect, url_for, session, flash,
+    abort, send_file, current_app
 )
-from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-from werkzeug.security import check_password_hash, generate_password_hash
-from database import get_db, init_db
+from werkzeug.security import check_password_hash
+from werkzeug.utils import secure_filename
+from dotenv import load_dotenv
+
+load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
-DB_PATH = BASE_DIR / "instance" / "watex.sqlite"
+DB_PATH = os.getenv("DATABASE_PATH", str(BASE_DIR / "instance" / "watex.db"))
+UPLOAD_DIR = BASE_DIR / "static" / "uploads"
+ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
 app = Flask(__name__)
-app.config["DATABASE"] = str(DB_PATH)
-app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
-app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-if os.environ.get("RENDER"):
-    app.config["SESSION_COOKIE_SECURE"] = True
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY") or secrets.token_hex(32)
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+app.config["UPLOAD_FOLDER"] = str(UPLOAD_DIR)
+app.config["ADMIN_USER"] = os.getenv("ADMIN_USER", "admin")
+app.config["ADMIN_PASS"] = os.getenv("ADMIN_PASS", "")
+app.config["ADMIN_PASS_HASH"] = os.getenv("ADMIN_PASS_HASH", "")
 
-ADMIN_USER = os.environ.get("ADMIN_USER", "admin")
-ADMIN_PASS = os.environ.get("ADMIN_PASS", "")
-ADMIN_PASS_HASH = os.environ.get("ADMIN_PASS_HASH", "")
-WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "221771434837")
-
-STATUSES = ["Nouveau", "En cours", "Envoyé", "Archivé"]
-
-BADGE_CATALOG = {
-    "stock_dakar": {
-        "label": "🟢 En Stock Dakar (Livraison 24h)",
-        "css": "badge-dakar",
-    },
-    "express_europe": {
-        "label": "🔵 Commande Express Europe (5 à 7j)",
-        "css": "badge-europe",
-    },
-    "grade_a": {
-        "label": "🏷️ Reconditionné Certifié Grade A (Garanti 6 mois)",
-        "css": "badge-grade-a",
-    },
-}
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+Path(DB_PATH).parent.mkdir(parents=True, exist_ok=True)
 
 
-def get_csrf_token() -> str:
+def get_db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def init_db():
+    with get_db() as db:
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS products (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'Réseaux',
+            brand TEXT DEFAULT '',
+            description TEXT DEFAULT '',
+            price REAL DEFAULT 0,
+            condition TEXT DEFAULT 'Occasion',
+            stock INTEGER DEFAULT 0,
+            image TEXT DEFAULT '',
+            active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS quotations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL,
+            phone TEXT DEFAULT '',
+            company TEXT DEFAULT '',
+            product TEXT DEFAULT '',
+            quantity INTEGER DEFAULT 1,
+            message TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'Nouveau',
+            admin_note TEXT DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        """)
+        # Exemple initial uniquement si le catalogue est vide.
+        count = db.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+        if count == 0:
+            db.executemany("""
+                INSERT INTO products (name, category, brand, description, price, condition, stock)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, [
+                ("Switch manageable 24 ports", "Switch", "Cisco", "Switch Ethernet manageable pour réseau d'entreprise.", 0, "Occasion", 2),
+                ("Routeur professionnel", "Routeur", "MikroTik", "Routeur pour PME et infrastructure réseau.", 0, "Occasion", 3),
+                ("Point d'accès Wi-Fi", "Wi-Fi", "Ubiquiti", "Point d'accès sans fil pour couverture professionnelle.", 0, "Neuf", 4),
+            ])
+
+
+def csrf_token():
     if "_csrf_token" not in session:
-        session["_csrf_token"] = secrets.token_hex(24)
+        session["_csrf_token"] = secrets.token_urlsafe(32)
     return session["_csrf_token"]
-
-
-def validate_csrf():
-    token = request.form.get("csrf_token", "")
-    if not token or token != session.get("_csrf_token"):
-        abort(403, description="Jeton CSRF invalide ou expiré.")
-
-
-def generate_verification_token(email: str) -> str:
-    serializer = URLSafeTimedSerializer(app.secret_key)
-    return serializer.dumps(email, salt="watex-email-verify")
-
-
-def confirm_verification_token(token: str, max_age: int = 1800) -> str | None:
-    serializer = URLSafeTimedSerializer(app.secret_key)
-    try:
-        return serializer.loads(token, salt="watex-email-verify", max_age=max_age)
-    except (SignatureExpired, BadSignature):
-        return None
-
-
-def send_verification_email(to_email: str, full_name: str, verify_url: str) -> bool:
-    host = os.getenv("MAIL_SERVER", "").strip()
-    port = int(os.getenv("MAIL_PORT", "587"))
-    user = os.getenv("MAIL_USERNAME", "").strip()
-    password = os.getenv("MAIL_PASSWORD", "").strip()
-    sender = os.getenv("MAIL_DEFAULT_SENDER", user).strip()
-
-    if not host or not user or not password or not sender:
-        app.logger.error("Configuration SMTP incomplète (MAIL_SERVER/USERNAME/PASSWORD).")
-        return False
-
-    site_url = url_for("index", _external=True)
-
-    msg = EmailMessage()
-    msg["Subject"] = "Confirmez votre adresse e-mail — Bienvenue chez WATEX"
-    msg["From"] = sender
-    msg["To"] = to_email
-
-    msg.set_content(
-        f"Bonjour {full_name},\n\n"
-        "Bienvenue sur WATEX !\n\n"
-        "Merci d'avoir créé votre compte sur notre plateforme. WATEX accompagne les "
-        "entreprises, institutions et intégrateurs au Sénégal et en Afrique de l'Ouest "
-        "dans le déploiement de leurs équipements réseaux, télécoms et infrastructures IT : "
-        "matériel disponible en stock à Dakar (livraison 24h), commandes Express Europe "
-        "(5 à 7 jours) et équipements reconditionnés certifiés Grade A.\n\n"
-        "Pour confirmer que cette adresse e-mail vous appartient et activer votre compte, "
-        "cliquez sur le lien suivant (valable 30 minutes) :\n\n"
-        f"{verify_url}\n\n"
-        "--- Informations & Localisation ---\n"
-        f"Site officiel : {site_url}\n"
-        "Siège & Logistique : Dakar, Sénégal\n"
-        f"Support WhatsApp : +{WHATSAPP_NUMBER}\n\n"
-        "Si vous n'êtes pas à l'origine de cette inscription, vous pouvez ignorer cet e-mail.\n\n"
-        "Cordialement,\n"
-        "L'équipe WATEX — Solutions Réseaux & Infrastructures IT (Sénégal)"
-    )
-
-    msg.add_alternative(
-        f"""
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; color: #1f2937; line-height: 1.6; border: 1px solid #e5e7eb; border-radius: 8px; padding: 24px;">
-            <h2 style="color: #0f4c81; margin-top: 0;">Bienvenue chez WATEX, {full_name} !</h2>
-            <p>
-                Nous sommes ravis de vous accueillir sur <strong>WATEX</strong>, votre partenaire B2B
-                spécialisé dans les équipements <strong>réseaux, télécoms et infrastructures informatiques</strong>
-                au Sénégal et en Afrique de l'Ouest.
-            </p>
-            <p>
-                <strong>Pourquoi utiliser notre plateforme ?</strong><br>
-                WATEX vous permet d'accéder rapidement à du matériel professionnel fiable — en
-                <strong>stock immédiat à Dakar (livraison 24h)</strong>, sur
-                <strong>commande Express Europe (5 à 7 jours)</strong> ou en
-                <strong>reconditionné certifié Grade A</strong> — et d'obtenir des cotations B2B sur mesure rapidement.
-            </p>
-            <div style="text-align: center; margin: 28px 0;">
-                <a href="{verify_url}"
-                   style="background-color: #0f4c81; color: #ffffff; padding: 14px 26px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
-                    Confirmer mon adresse e-mail
-                </a>
-            </div>
-            <p style="font-size: 13px; color: #6b7280;">
-                Ce lien est personnel et expire dans <strong>30 minutes</strong>. Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :<br>
-                <a href="{verify_url}" style="color: #0f4c81;">{verify_url}</a>
-            </p>
-            <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 24px 0;">
-            <p style="font-size: 13px; color: #4b5563; margin-bottom: 0;">
-                <strong>WATEX Sénégal</strong> — Dakar, Sénégal<br>
-                Site web : <a href="{site_url}" style="color: #0f4c81;">{site_url}</a><br>
-                Assistance B2B & WhatsApp : +{WHATSAPP_NUMBER}
-            </p>
-        </div>
-        """,
-        subtype="html",
-    )
-
-    try:
-        with smtplib.SMTP(host, port, timeout=15) as server:
-            server.ehlo()
-            server.starttls()
-            server.ehlo()
-            server.login(user, password)
-            server.send_message(msg)
-        return True
-    except Exception as exc:
-        app.logger.exception("Échec envoi e-mail de vérification à %s : %s", to_email, exc)
-        return False
-
-
-def get_current_user():
-    user_id = session.get("user_id")
-    if not user_id:
-        return None
-    db = _open_db()
-    try:
-        return db.execute(
-            "SELECT id, full_name, company, email, phone, country, is_verified FROM users WHERE id = ?",
-            (user_id,),
-        ).fetchone()
-    finally:
-        db.close()
-
-
-def login_required(view_func):
-    @wraps(view_func)
-    def wrapped(*args, **kwargs):
-        if not session.get("user_id"):
-            flash("Veuillez vous inscrire ou vous connecter pour demander une cotation ou commander.", "error")
-            return redirect(url_for("login", next=request.path))
-        return view_func(*args, **kwargs)
-
-    return wrapped
 
 
 @app.context_processor
 def inject_globals():
     return {
-        "csrf_token": get_csrf_token,
-        "badge_catalog": BADGE_CATALOG,
-        "whatsapp_number": WHATSAPP_NUMBER,
-        "current_user": get_current_user(),
-        "statuses": STATUSES,
+        "csrf_token": csrf_token,
+        "badge_catalog": {
+            "Nouveau": "new",
+            "En cours": "progress",
+            "Envoyé": "sent",
+            "Terminé": "done",
+            "Annulé": "cancelled",
+        },
+        "current_year": datetime.now().year,
     }
 
 
-def admin_required(view_func):
-    @wraps(view_func)
+@app.before_request
+def protect_post_requests():
+    if request.method == "POST":
+        sent = request.form.get("csrf_token", "")
+        saved = session.get("_csrf_token", "")
+        if not sent or not saved or not secrets.compare_digest(sent, saved):
+            abort(400, description="Jeton de sécurité invalide. Rechargez la page et réessayez.")
+
+
+def admin_required(view):
+    @wraps(view)
     def wrapped(*args, **kwargs):
         if not session.get("is_admin"):
-            return redirect(url_for("admin_login"))
-        return view_func(*args, **kwargs)
-
+            return redirect(url_for("admin_login", next=request.path))
+        return view(*args, **kwargs)
     return wrapped
 
 
-def _bootstrap_db():
-    try:
-        init_db(app.config["DATABASE"])
-    except TypeError:
-        init_db()
+def allowed_file(filename):
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
-_bootstrap_db()
+def save_uploaded_image(file):
+    if not file or not file.filename:
+        return ""
+    if not allowed_file(file.filename):
+        raise ValueError("Format d'image non autorisé. Utilisez PNG, JPG, JPEG, WEBP ou GIF.")
+    safe_name = secure_filename(file.filename)
+    extension = safe_name.rsplit(".", 1)[1].lower()
+    filename = f"{secrets.token_hex(8)}.{extension}"
+    file.save(UPLOAD_DIR / filename)
+    return filename
 
 
-def _open_db():
-    try:
-        return get_db(app.config["DATABASE"])
-    except TypeError:
-        return get_db()
+def delete_image(filename):
+    if filename:
+        path = UPLOAD_DIR / Path(filename).name
+        if path.exists() and path.is_file():
+            path.unlink()
+
+
+def get_product_or_404(product_id):
+    with get_db() as db:
+        product = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
+    if product is None:
+        abort(404)
+    return product
 
 
 @app.route("/")
 def index():
-    db = _open_db()
-    try:
-        products = db.execute("SELECT * FROM products ORDER BY id ASC LIMIT 6").fetchall()
-    finally:
-        db.close()
+    with get_db() as db:
+        products = db.execute(
+            "SELECT * FROM products WHERE active = 1 ORDER BY created_at DESC LIMIT 6"
+        ).fetchall()
     return render_template("index.html", products=products)
 
 
 @app.route("/catalogue")
 def catalogue():
     category = request.args.get("category", "").strip()
-    brand = request.args.get("brand", "").strip()
-    badge = request.args.get("badge", "").strip()
-
-    query = "SELECT * FROM products WHERE 1=1"
+    search = request.args.get("q", "").strip()
+    sql = "SELECT * FROM products WHERE active = 1"
     params = []
     if category:
-        query += " AND category = ?"
+        sql += " AND category = ?"
         params.append(category)
-    if brand:
-        query += " AND brand = ?"
-        params.append(brand)
-    if badge in BADGE_CATALOG:
-        query += " AND badge = ?"
-        params.append(badge)
-    query += " ORDER BY id ASC"
-
-    db = _open_db()
-    try:
-        products = db.execute(query, params).fetchall()
-    finally:
-        db.close()
-    return render_template(
-        "catalogue.html",
-        products=products,
-        selected_category=category,
-        selected_brand=brand,
-        selected_badge=badge,
-    )
+    if search:
+        sql += " AND (name LIKE ? OR brand LIKE ? OR description LIKE ?)"
+        term = f"%{search}%"
+        params.extend([term, term, term])
+    sql += " ORDER BY created_at DESC"
+    with get_db() as db:
+        products = db.execute(sql, params).fetchall()
+        categories = db.execute(
+            "SELECT DISTINCT category FROM products WHERE active = 1 ORDER BY category"
+        ).fetchall()
+    return render_template("catalogue.html", products=products, categories=categories,
+                           selected_category=category, search=search)
 
 
-@app.route("/a-propos")
 @app.route("/about")
 def about():
     return render_template("about.html")
 
 
-@app.route("/register", methods=["GET", "POST"])
-def register():
-    if session.get("user_id"):
-        return redirect(url_for("quote"))
-
-    if request.method == "POST":
-        validate_csrf()
-        full_name = request.form.get("full_name", "").strip()
-        company = request.form.get("company", "").strip()
-        email = request.form.get("email", "").strip().lower()
-        phone = request.form.get("phone", "").strip()
-        country = request.form.get("country", "Sénégal").strip()
-        password = request.form.get("password", "")
-
-        if not full_name or not email or not password:
-            flash("Veuillez renseigner votre nom complet, votre email et un mot de passe.", "error")
-            return render_template("register.html")
-
-        password_hash = generate_password_hash(password)
-        db = _open_db()
-        try:
-            existing = db.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
-            if existing:
-                flash("Un compte existe déjà avec cette adresse email. Connectez-vous.", "error")
-                return redirect(url_for("login"))
-
-            db.execute(
-                """
-                INSERT INTO users (full_name, company, email, phone, country, password_hash, is_verified)
-                VALUES (?, ?, ?, ?, ?, ?, 0)
-                """,
-                (full_name, company, email, phone, country, password_hash),
-            )
-            db.commit()
-        finally:
-            db.close()
-
-        token = generate_verification_token(email)
-        verify_url = url_for("verify_email", token=token, _external=True)
-        sent = send_verification_email(email, full_name, verify_url)
-
-        if sent:
-            flash(
-                "Compte créé ! Un e-mail de bienvenue avec un lien de confirmation (valable 30 min) "
-                "a été envoyé à votre adresse. Cliquez dessus pour activer votre compte.",
-                "success",
-            )
-        else:
-            flash(
-                "Compte créé, mais l'envoi de l'e-mail de confirmation a échoué. "
-                "Vérifiez votre adresse ou réessayez depuis la page de connexion.",
-                "error",
-            )
-        return redirect(url_for("login"))
-
-    return render_template("register.html")
-
-
-@app.route("/verify/<token>")
-def verify_email(token: str):
-    email = confirm_verification_token(token, max_age=1800)
-    if not email:
-        flash("Le lien de confirmation est invalide ou a expiré (30 min). Demandez un nouveau lien.", "error")
-        return redirect(url_for("resend_verification"))
-
-    db = _open_db()
-    try:
-        user = db.execute("SELECT id, full_name, is_verified FROM users WHERE email = ?", (email,)).fetchone()
-        if not user:
-            flash("Aucun compte associé à ce lien.", "error")
-            return redirect(url_for("register"))
-
-        if not user["is_verified"]:
-            db.execute("UPDATE users SET is_verified = 1 WHERE id = ?", (user["id"],))
-            db.commit()
-
-        session["user_id"] = user["id"]
-        session["_csrf_token"] = secrets.token_hex(24)
-    finally:
-        db.close()
-
-    flash(f"Adresse e-mail confirmée ! Bienvenue sur WATEX, {user['full_name']}.", "success")
-    return redirect(url_for("quote"))
-
-
-@app.route("/resend-verification", methods=["GET", "POST"])
-def resend_verification():
-    if request.method == "POST":
-        validate_csrf()
-        email = request.form.get("email", "").strip().lower()
-        db = _open_db()
-        try:
-            user = db.execute(
-                "SELECT full_name, is_verified FROM users WHERE email = ?", (email,)
-            ).fetchone()
-        finally:
-            db.close()
-
-        if user and not user["is_verified"]:
-            token = generate_verification_token(email)
-            verify_url = url_for("verify_email", token=token, _external=True)
-            send_verification_email(email, user["full_name"], verify_url)
-
-        flash(
-            "Si un compte non vérifié existe pour cette adresse, un nouveau lien de confirmation vient d'être envoyé.",
-            "success",
-        )
-        return redirect(url_for("login"))
-
-    return render_template("login.html", next_url="")
-
-
-@app.route("/login", methods=["GET", "POST"])
-def login():
-    if session.get("user_id"):
-        return redirect(url_for("quote"))
-
-    next_url = request.args.get("next", "")
-    if request.method == "POST":
-        validate_csrf()
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
-        next_url = request.form.get("next", "")
-
-        db = _open_db()
-        try:
-            user = db.execute(
-                "SELECT id, full_name, email, password_hash, is_verified FROM users WHERE email = ?",
-                (email,),
-            ).fetchone()
-        finally:
-            db.close()
-
-        if user and check_password_hash(user["password_hash"], password):
-            if not user["is_verified"]:
-                flash(
-                    "Votre adresse e-mail n'est pas encore confirmée. "
-                    "Cliquez sur le lien reçu par e-mail avant de vous connecter.",
-                    "error",
-                )
-                return redirect(url_for("login"))
-
-            session["user_id"] = user["id"]
-            session["_csrf_token"] = secrets.token_hex(24)
-            flash(f"Bienvenue {user['full_name']}, vous êtes connecté.", "success")
-            if next_url.startswith("/"):
-                return redirect(next_url)
-            return redirect(url_for("quote"))
-
-        flash("Email ou mot de passe incorrect.", "error")
-
-    return render_template("login.html", next_url=next_url)
-
-
-@app.route("/logout", methods=["POST"])
-def logout():
-    validate_csrf()
-    session.pop("user_id", None)
-    flash("Vous êtes déconnecté.", "success")
-    return redirect(url_for("index"))
-
-
-@app.route("/demander-un-devis", methods=["GET", "POST"])
 @app.route("/devis", methods=["GET", "POST"])
-@app.route("/quote", methods=["GET", "POST"], endpoint="quote")
-@login_required
 def devis():
-    selected_product = request.args.get("produit", "").strip()
-    user = get_current_user()
-
     if request.method == "POST":
-        validate_csrf()
-        name = request.form.get("name", "").strip() or (user["full_name"] if user else "")
-        company = request.form.get("company", "").strip() or (user["company"] if user else "")
-        email = request.form.get("email", "").strip() or (user["email"] if user else "")
-        phone = request.form.get("phone", "").strip() or (user["phone"] if user else "")
-        country = request.form.get("country", "Sénégal").strip() or (user["country"] if user else "Sénégal")
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip()
+        phone = request.form.get("phone", "").strip()
+        company = request.form.get("company", "").strip()
         product = request.form.get("product", "").strip()
-        quantity = request.form.get("quantity", "1").strip()
-        details = request.form.get("details", "").strip()
-
-        if not name or not email or not product:
-            flash("Veuillez renseigner votre nom, votre email et le matériel souhaité (*).", "error")
-            return render_template("devis.html", selected_product=product, user=user)
-
-        db = _open_db()
+        message = request.form.get("message", "").strip()
         try:
-            db.execute(
-                """
-                INSERT INTO quotations (user_id, name, company, email, phone, country, product, quantity, details, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Nouveau')
-                """,
-                (session["user_id"], name, company, email, phone, country, product, quantity, details),
-            )
-            db.commit()
-        finally:
-            db.close()
+            quantity = max(1, int(request.form.get("quantity", "1")))
+        except ValueError:
+            quantity = 1
+        if not name or not email:
+            flash("Veuillez renseigner votre nom et votre adresse e-mail.", "error")
+            return redirect(url_for("devis"))
+        with get_db() as db:
+            db.execute("""
+                INSERT INTO quotations (name, email, phone, company, product, quantity, message)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (name, email, phone, company, product, quantity, message))
+        flash("Votre demande de devis a bien été envoyée.", "success")
+        return redirect(url_for("devis"))
+    with get_db() as db:
+        products = db.execute(
+            "SELECT id, name FROM products WHERE active = 1 ORDER BY name"
+        ).fetchall()
+    return render_template("devis.html", products=products)
 
-        flash("Votre demande de cotation B2B a été enregistrée. Notre équipe vous répond sous 2h.", "success")
-        return redirect(url_for("quote"))
 
-    return render_template("devis.html", selected_product=selected_product, user=user)
+@app.route("/admin", methods=["GET"])
+def admin():
+    if not session.get("is_admin"):
+        return redirect(url_for("admin_login"))
+    return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
     if session.get("is_admin"):
         return redirect(url_for("admin_dashboard"))
-
     if request.method == "POST":
-        validate_csrf()
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-
-        valid_user = secrets.compare_digest(username, ADMIN_USER)
-        valid_pass = False
-        if ADMIN_PASS_HASH:
-            valid_pass = check_password_hash(ADMIN_PASS_HASH, password)
-        elif ADMIN_PASS:
-            valid_pass = secrets.compare_digest(password, ADMIN_PASS)
-
-        if valid_user and valid_pass:
+        expected_user = app.config["ADMIN_USER"]
+        password_hash = app.config["ADMIN_PASS_HASH"]
+        plain_password = app.config["ADMIN_PASS"]
+        valid_password = (
+            check_password_hash(password_hash, password) if password_hash
+            else bool(plain_password) and secrets.compare_digest(password, plain_password)
+        )
+        if secrets.compare_digest(username, expected_user) and valid_password:
+            session.clear()
             session["is_admin"] = True
-            session["_csrf_token"] = secrets.token_hex(24)
+            session["admin_user"] = username
+            flash("Connexion réussie.", "success")
             return redirect(url_for("admin_dashboard"))
-
-        flash("Identifiants administrateur incorrects.", "error")
-
+        flash("Identifiants incorrects. Vérifiez ADMIN_USER et ADMIN_PASS dans les variables d'environnement.", "error")
     return render_template("admin.html", login_mode=True)
 
 
-@app.route("/admin")
+@app.route("/admin/logout", methods=["POST"])
+@admin_required
+def admin_logout():
+    session.clear()
+    flash("Vous êtes déconnecté.", "success")
+    return redirect(url_for("admin_login"))
+
+
+@app.route("/admin/dashboard")
 @admin_required
 def admin_dashboard():
     status_filter = request.args.get("status", "").strip()
-    db = _open_db()
-    try:
-        all_quotations = db.execute("SELECT * FROM quotations ORDER BY id DESC").fetchall()
-        products = db.execute("SELECT * FROM products ORDER BY id DESC").fetchall()
-    finally:
-        db.close()
-
-    if status_filter and status_filter in STATUSES:
-        quotations = [
-            q for q in all_quotations if (q["status"] or "").strip() == status_filter
-        ]
-    else:
-        status_filter = ""
-        quotations = all_quotations
-
-    stats = {
-        "total": len(all_quotations),
-        "nouveau": sum(1 for q in all_quotations if (q["status"] or "").strip() == "Nouveau"),
-        "en_cours": sum(1 for q in all_quotations if (q["status"] or "").strip() == "En cours"),
-        "envoye": sum(
-            1 for q in all_quotations if (q["status"] or "").strip() in ("Envoyé", "Envoyée")
-        ),
-    }
-
+    with get_db() as db:
+        stats = {
+            "total": db.execute("SELECT COUNT(*) FROM quotations").fetchone()[0],
+            "nouveau": db.execute("SELECT COUNT(*) FROM quotations WHERE status = 'Nouveau'").fetchone()[0],
+            "en_cours": db.execute("SELECT COUNT(*) FROM quotations WHERE status = 'En cours'").fetchone()[0],
+            "envoye": db.execute("SELECT COUNT(*) FROM quotations WHERE status = 'Envoyé'").fetchone()[0],
+        }
+        q_sql = "SELECT * FROM quotations"
+        q_params = []
+        if status_filter:
+            q_sql += " WHERE status = ?"
+            q_params.append(status_filter)
+        q_sql += " ORDER BY created_at DESC"
+        quotations = db.execute(q_sql, q_params).fetchall()
+        products = db.execute("SELECT * FROM products ORDER BY created_at DESC").fetchall()
+    statuses = ["Nouveau", "En cours", "Envoyé", "Terminé", "Annulé"]
     return render_template(
-        "admin.html",
-        login_mode=False,
-        quotations=quotations,
-        products=products,
-        stats=stats,
-        status_filter=status_filter,
-        statuses=STATUSES,
+        "admin.html", login_mode=False, stats=stats, quotations=quotations,
+        products=products, statuses=statuses, status_filter=status_filter
     )
 
 
 @app.route("/admin/products/add", methods=["POST"])
 @admin_required
 def admin_add_product():
-    validate_csrf()
     name = request.form.get("name", "").strip()
-    category = request.form.get("category", "Routage & switching").strip()
-    description = request.form.get("description", "").strip()
-    brand = request.form.get("brand", "Multi-marques").strip()
-    image = request.form.get("image", "mikrotik-rb5009.jpg").strip()
-    badge = request.form.get("badge", "stock_dakar").strip()
-    if badge not in BADGE_CATALOG:
-        badge = "stock_dakar"
-
-    if name and description:
-        db = _open_db()
-        try:
-            db.execute(
-                """
-                INSERT INTO products (name, category, description, brand, image, badge)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (name, category, description, brand, image, badge),
-            )
-            db.commit()
-        finally:
-            db.close()
-        flash("Équipement ajouté au catalogue WATEX.", "success")
-    else:
-        flash("Nom et description du produit obligatoires.", "error")
-
+    if not name:
+        flash("Le nom du produit est obligatoire.", "error")
+        return redirect(url_for("admin_dashboard"))
+    try:
+        price = max(0, float(request.form.get("price", "0") or 0))
+        stock = max(0, int(request.form.get("stock", "0") or 0))
+    except ValueError:
+        flash("Prix ou stock invalide.", "error")
+        return redirect(url_for("admin_dashboard"))
+    try:
+        image = save_uploaded_image(request.files.get("image_file"))
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("admin_dashboard"))
+    with get_db() as db:
+        db.execute("""
+            INSERT INTO products (name, category, brand, description, price, condition, stock, image, active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+        """, (
+            name, request.form.get("category", "Réseaux").strip(),
+            request.form.get("brand", "").strip(), request.form.get("description", "").strip(),
+            price, request.form.get("condition", "Occasion").strip(), stock, image
+        ))
+    flash("Produit ajouté au catalogue.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/admin/products/<int:product_id>/edit", methods=["POST"])
 @admin_required
-def admin_edit_product(product_id: int):
-    validate_csrf()
+def admin_edit_product(product_id):
+    old = get_product_or_404(product_id)
     name = request.form.get("name", "").strip()
-    category = request.form.get("category", "Routage & switching").strip()
-    description = request.form.get("description", "").strip()
-    brand = request.form.get("brand", "Multi-marques").strip()
-    image = request.form.get("image", "mikrotik-rb5009.jpg").strip()
-    badge = request.form.get("badge", "stock_dakar").strip()
-    if badge not in BADGE_CATALOG:
-        badge = "stock_dakar"
-
-    if name and description:
-        db = _open_db()
-        try:
-            db.execute(
-                """
-                UPDATE products
-                SET name = ?, category = ?, description = ?, brand = ?, image = ?, badge = ?
-                WHERE id = ?
-                """,
-                (name, category, description, brand, image, badge, product_id),
-            )
-            db.commit()
-        finally:
-            db.close()
-        flash("Équipement mis à jour.", "success")
-    else:
-        flash("Nom et description du produit obligatoires.", "error")
-
+    if not name:
+        flash("Le nom du produit est obligatoire.", "error")
+        return redirect(url_for("admin_dashboard"))
+    try:
+        price = max(0, float(request.form.get("price", "0") or 0))
+        stock = max(0, int(request.form.get("stock", "0") or 0))
+    except ValueError:
+        flash("Prix ou stock invalide.", "error")
+        return redirect(url_for("admin_dashboard"))
+    image = old["image"] or ""
+    try:
+        uploaded = save_uploaded_image(request.files.get("image_file"))
+        if uploaded:
+            image = uploaded
+            delete_image(old["image"])
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("admin_dashboard"))
+    with get_db() as db:
+        db.execute("""
+            UPDATE products SET name=?, category=?, brand=?, description=?, price=?,
+            condition=?, stock=?, image=?, active=? WHERE id=?
+        """, (
+            name, request.form.get("category", "Réseaux").strip(),
+            request.form.get("brand", "").strip(), request.form.get("description", "").strip(),
+            price, request.form.get("condition", "Occasion").strip(), stock, image,
+            1 if request.form.get("active") == "on" else 0, product_id
+        ))
+    flash("Produit mis à jour.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/admin/products/<int:product_id>/delete", methods=["POST"])
 @admin_required
-def admin_delete_product(product_id: int):
-    validate_csrf()
-    db = _open_db()
-    try:
+def admin_delete_product(product_id):
+    product = get_product_or_404(product_id)
+    with get_db() as db:
         db.execute("DELETE FROM products WHERE id = ?", (product_id,))
-        db.commit()
-    finally:
-        db.close()
-    flash("Équipement supprimé du catalogue.", "success")
+    delete_image(product["image"])
+    flash("Produit supprimé.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/admin/quotations/<int:quote_id>/status", methods=["POST"])
 @admin_required
-def admin_update_quotation_status(quote_id: int):
-    validate_csrf()
-    status = request.form.get("status", "Nouveau").strip()
-    admin_note = request.form.get("admin_note", "").strip()
-    db = _open_db()
-    try:
-        if "admin_note" in request.form:
-            db.execute(
-                "UPDATE quotations SET status = ?, admin_note = ? WHERE id = ?",
-                (status, admin_note, quote_id),
-            )
-        else:
-            db.execute("UPDATE quotations SET status = ? WHERE id = ?", (status, quote_id))
-        db.commit()
-    finally:
-        db.close()
-    flash("Cotation mise à jour.", "success")
+def admin_update_quotation_status(quote_id):
+    status = request.form.get("status", "")
+    allowed = {"Nouveau", "En cours", "Envoyé", "Terminé", "Annulé"}
+    if status not in allowed:
+        abort(400, description="Statut non autorisé.")
+    with get_db() as db:
+        result = db.execute(
+            "UPDATE quotations SET status=?, admin_note=? WHERE id=?",
+            (status, request.form.get("admin_note", "").strip(), quote_id)
+        )
+        if result.rowcount == 0:
+            abort(404)
+    flash("Statut de la demande mis à jour.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
 @app.route("/admin/quotations/<int:quote_id>/delete", methods=["POST"])
 @admin_required
-def admin_delete_quotation(quote_id: int):
-    validate_csrf()
-    db = _open_db()
-    try:
-        db.execute("DELETE FROM quotations WHERE id = ?", (quote_id,))
-        db.commit()
-    finally:
-        db.close()
-    flash("Demande de cotation supprimée.", "success")
+def admin_delete_quotation(quote_id):
+    with get_db() as db:
+        result = db.execute("DELETE FROM quotations WHERE id = ?", (quote_id,))
+        if result.rowcount == 0:
+            abort(404)
+    flash("Demande de devis supprimée.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
-@app.route("/admin/logout", methods=["POST"])
+@app.route("/admin/quotations/export.csv")
 @admin_required
-def admin_logout():
-    validate_csrf()
-    session.clear()
-    return redirect(url_for("index"))
+def export_quotations_csv():
+    with get_db() as db:
+        rows = db.execute("SELECT * FROM quotations ORDER BY created_at DESC").fetchall()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["ID", "Nom", "Email", "Téléphone", "Entreprise", "Produit", "Quantité", "Message", "Statut", "Note admin", "Date"])
+    for row in rows:
+        writer.writerow([row["id"], row["name"], row["email"], row["phone"], row["company"],
+                         row["product"], row["quantity"], row["message"], row["status"],
+                         row["admin_note"], row["created_at"]])
+    memory = io.BytesIO(output.getvalue().encode("utf-8-sig"))
+    memory.seek(0)
+    return send_file(memory, mimetype="text/csv", as_attachment=True,
+                     download_name="watex_demandes_devis.csv")
+
+
+@app.errorhandler(400)
+def bad_request(error):
+    return render_template("404.html", error_message=getattr(error, "description", "Requête invalide.")), 400
 
 
 @app.errorhandler(404)
-def page_not_found(e):
-    return render_template("404.html"), 404
+def not_found(error):
+    return render_template("404.html", error_message="La page demandée est introuvable."), 404
+
+
+with app.app_context():
+    init_db()
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
+    app.run(host="0.0.0.0", port=int(os.getenv("PORT", 5000)), debug=os.getenv("FLASK_DEBUG") == "1")
