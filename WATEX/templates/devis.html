@@ -1,8 +1,69 @@
 {% extends "base.html" %}
 {% block title %}Demander un devis — WATEX{% endblock %}
 {% block content %}
-<section class="page-hero"><div class="container"><span class="eyebrow">VOTRE PROJET</span><h1>Demander une cotation</h1><p>Transmettez votre besoin. Les champs marqués d'un astérisque sont obligatoires.</p></div></section>
-<section class="section"><div class="container form-layout"><div class="form-intro"><h2>Parlons de votre besoin technique.</h2><p>Précisez le matériel, la quantité et les caractéristiques utiles.</p></div>
-<form method="post" action="{{ url_for('quote') }}" class="contact-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<label>Nom complet *<input name="name" required></label><label>Entreprise<input name="company"></label><label>Email professionnel *<input type="email" name="email" required></label><label>Téléphone / WhatsApp<input name="phone"></label><label>Pays<input name="country" value="Sénégal"></label><label>Équipement recherché *<input name="product" value="{{ selected_product or '' }}" required></label><label>Quantité<input type="number" name="quantity" min="1" value="1"></label><label>Précisions<textarea name="details" rows="5"></textarea></label><button class="btn primary" type="submit">Envoyer ma demande</button></form></div></section>
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">VOTRE PROJET</span>
+    <h1>Demander une cotation</h1>
+    <p>Transmettez votre besoin. Les champs marqués d'un astérisque sont obligatoires.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container form-layout">
+    <div class="form-intro">
+      <h2>Parlons de votre besoin technique.</h2>
+      <p>Précisez le matériel, la quantité et les caractéristiques utiles.</p>
+    </div>
+
+    <form method="post" action="{{ url_for('quote') }}" class="quote-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-row">
+        <label>
+          Nom complet *
+          <input name="name" required>
+        </label>
+        <label>
+          Entreprise
+          <input name="company">
+        </label>
+      </div>
+
+      <div class="form-row">
+        <label>
+          Email professionnel *
+          <input type="email" name="email" required>
+        </label>
+        <label>
+          Téléphone / WhatsApp
+          <input name="phone">
+        </label>
+      </div>
+
+      <div class="form-row">
+        <label>
+          Pays
+          <input name="country" value="Sénégal">
+        </label>
+        <label>
+          Équipement recherché *
+          <input name="product" value="{{ selected_product or '' }}" required>
+        </label>
+      </div>
+
+      <label>
+        Quantité
+        <input type="number" name="quantity" min="1" value="1">
+      </label>
+
+      <label>
+        Précisions
+        <textarea name="details" rows="5"></textarea>
+      </label>
+
+      <button class="btn primary full" type="submit">Envoyer ma demande</button>
+    </form>
+  </div>
+</section>
 {% endblock %}
