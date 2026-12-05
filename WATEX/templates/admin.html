@@ -86,8 +86,13 @@
             {% for q in quotations %}
               <tr>
                 <td>{{ q.id }}</td>
-                <td><strong>{{ q.name }}</strong><br><a href="mailto:{{ q.email }}">{{ q.email }}</a><br>{{ q.phone }}<br><small class="text-muted">{{ q.company }}</small></td>
-                <td>{{ q.product or 'Non précisé' }}<br>Quantité : {{ q.quantity }}<br><small>{{ q.message }}</small></td>
+                <td>
+                  <strong>{{ q.name }}</strong><br>
+                  <a href="mailto:{{ q.email }}">{{ q.email }}</a><br>
+                  {{ q.phone }}<br>
+                  <small class="text-muted">{{ q.company }}{% if q.country %} — {{ q.country }}{% endif %}</small>
+                </td>
+                <td>{{ q.product or 'Non précisé' }}<br>Quantité : {{ q.quantity }}<br><small>{{ q.details }}</small></td>
                 <td>{{ q.created_at }}</td>
                 <td>
                   <form method="post" action="{{ url_for('admin_update_quotation_status', quote_id=q.id) }}">
@@ -121,13 +126,18 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="row g-3">
           <div class="col-md-6"><label class="form-label">Nom *</label><input class="form-control" name="name" required></div>
-          <div class="col-md-3"><label class="form-label">Catégorie</label><input class="form-control" name="category" value="Réseaux"></div>
-          <div class="col-md-3"><label class="form-label">Marque</label><input class="form-control" name="brand"></div>
-          <div class="col-md-3"><label class="form-label">Prix (FCFA)</label><input class="form-control" type="number" min="0" step="1" name="price" value="0"></div>
-          <div class="col-md-3"><label class="form-label">Stock</label><input class="form-control" type="number" min="0" name="stock" value="0"></div>
-          <div class="col-md-3"><label class="form-label">État</label><select class="form-select" name="condition"><option>Neuf</option><option selected>Occasion</option><option>Reconditionné</option></select></div>
-          <div class="col-md-3"><label class="form-label">Photo</label><input class="form-control" type="file" name="image_file" accept="image/*"></div>
-          <div class="col-12"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2"></textarea></div>
+          <div class="col-md-3"><label class="form-label">Catégorie</label><input class="form-control" name="category" value="Routage & switching"></div>
+          <div class="col-md-3"><label class="form-label">Marque</label><input class="form-control" name="brand" value="Multi-marques"></div>
+          <div class="col-md-6">
+            <label class="form-label">Disponibilité / Badge</label>
+            <select class="form-select" name="badge">
+              {% for key, info in badge_catalog.items() %}
+                <option value="{{ key }}">{{ info.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6"><label class="form-label">Photo</label><input class="form-control" type="file" name="image_file" accept="image/*"></div>
+          <div class="col-12"><label class="form-label">Description *</label><textarea class="form-control" name="description" rows="2" required></textarea></div>
           <div class="col-12"><button class="btn btn-primary" type="submit">Ajouter au catalogue</button></div>
         </div>
       </form>
@@ -141,17 +151,21 @@
                 <form method="post" enctype="multipart/form-data" action="{{ url_for('admin_edit_product', product_id=p.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <div class="row g-2 align-items-end">
-                    <div class="col-md-3"><label class="form-label">Nom</label><input class="form-control" name="name" value="{{ p.name }}" required></div>
-                    <div class="col-md-2"><label class="form-label">Catégorie</label><input class="form-control" name="category" value="{{ p.category }}"></div>
+                    <div class="col-md-4"><label class="form-label">Nom</label><input class="form-control" name="name" value="{{ p.name }}" required></div>
+                    <div class="col-md-3"><label class="form-label">Catégorie</label><input class="form-control" name="category" value="{{ p.category }}"></div>
                     <div class="col-md-2"><label class="form-label">Marque</label><input class="form-control" name="brand" value="{{ p.brand }}"></div>
-                    <div class="col-md-2"><label class="form-label">Prix FCFA</label><input class="form-control" type="number" min="0" step="1" name="price" value="{{ p.price }}"></div>
-                    <div class="col-md-1"><label class="form-label">Stock</label><input class="form-control" type="number" min="0" name="stock" value="{{ p.stock }}"></div>
-                    <div class="col-md-2"><label class="form-label">État</label><select class="form-select" name="condition"><option {% if p.condition == 'Neuf' %}selected{% endif %}>Neuf</option><option {% if p.condition == 'Occasion' %}selected{% endif %}>Occasion</option><option {% if p.condition == 'Reconditionné' %}selected{% endif %}>Reconditionné</option></select></div>
-                    <div class="col-md-6"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2">{{ p.description }}</textarea></div>
-                    <div class="col-md-3"><label class="form-label">Remplacer la photo</label><input class="form-control" type="file" name="image_file" accept="image/*"></div>
                     <div class="col-md-3">
-                      <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="active" id="active-{{ p.id }}" {% if p.active %}checked{% endif %}><label class="form-check-label" for="active-{{ p.id }}">Visible au catalogue</label></div>
-                      <button class="btn btn-sm btn-primary" type="submit">Enregistrer</button>
+                      <label class="form-label">Disponibilité / Badge</label>
+                      <select class="form-select" name="badge">
+                        {% for key, info in badge_catalog.items() %}
+                          <option value="{{ key }}" {% if p.badge == key %}selected{% endif %}>{{ info.label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="col-md-7"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2" required>{{ p.description }}</textarea></div>
+                    <div class="col-md-3"><label class="form-label">Remplacer la photo</label><input class="form-control" type="file" name="image_file" accept="image/*"></div>
+                    <div class="col-md-2">
+                      <button class="btn btn-sm btn-primary w-100" type="submit">Enregistrer</button>
                     </div>
                   </div>
                 </form>
