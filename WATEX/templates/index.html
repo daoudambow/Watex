@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}WATEX — La Centrale B2B Réseau & Télécom au Sénégal{% endblock %}
+{% block title %}WATEX — La Centrale B2B Réseau, Fibre & Télécom au Sénégal{% endblock %}
 
 {% block content %}
-<!-- HERO SECTION AVEC BACKGROUND HAUTE TECHNOLOGIE (ZÉRO ERREUR VS CODE) -->
+<!-- 1. HERO SECTION HAUTE TECHNOLOGIE -->
 <section class="hero" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.94) 0%, rgba(15, 23, 42, 0.78) 50%, rgba(2, 132, 199, 0.45) 100%), url('/static/img/hero-bg.jpg') center bottom / cover no-repeat !important; padding: 90px 0 100px; color: #ffffff !important;">
   <div class="container hero-grid">
     <div class="hero-copy">
@@ -18,7 +18,7 @@
       <div class="trust-line" style="color:#94a3b8 !important;">
         <span>Facturation normalisée TVA / NINEA</span>
         <span>Reconditionné Grade A garanti 6 mois</span>
-        <span>Livraison Dakar & Sous-région</span>
+        <span>Livraison Dakar & Régions</span>
       </div>
     </div>
 
@@ -28,7 +28,52 @@
   </div>
 </section>
 
-<!-- CATÉGORIES -->
+<!-- 2. RUBAN DES MARQUES RECONNUES (BRAND TRUST BAR) -->
+<section style="background:#0b1329; border-bottom:1px solid #1e293b; padding:22px 0;">
+  <div class="container" style="display:flex; justify-content:space-around; align-items:center; flex-wrap:wrap; gap:20px; color:#64748b; font-weight:800; font-size:15px; letter-spacing:1.5px; text-transform:uppercase;">
+    <span style="color:#94a3b8;">CISCO SYSTEMS</span>
+    <span style="color:#94a3b8;">MIKROTIK</span>
+    <span style="color:#94a3b8;">UBIQUITI UNIFI</span>
+    <span style="color:#94a3b8;">SIGNAL FIRE</span>
+    <span style="color:#94a3b8;">DELL EMC</span>
+    <span style="color:#94a3b8;">YEALINK</span>
+  </div>
+</section>
+
+<!-- 3. PROCESSUS EN 3 ÉTAPES (COMMENT ÇA MARCHE) -->
+<section class="section" style="padding:60px 0; background:#f8fafc; border-bottom:1px solid #e2e8f0;">
+  <div class="container">
+    <div style="text-align:center; max-width:650px; margin:0 auto 40px auto;">
+      <span class="eyebrow">PROCESSUS D'APPROVISIONNEMENT RAPIDE</span>
+      <h2 style="font-size:28px; color:var(--navy); margin-top:8px;">Comment commander sur WATEX ?</h2>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:24px;">
+      <!-- ÉTAPE 1 -->
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; position:relative;">
+        <div style="background:#e0f2fe; color:#0284c7; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-weight:800; margin-bottom:14px;">1</div>
+        <h3 style="font-size:18px; color:var(--navy); margin-bottom:8px;">Sélectionnez vos besoins</h3>
+        <p style="font-size:14px; color:var(--muted); margin:0;">Choisissez vos références au catalogue ou transmettez votre bordereau technique personnalisé.</p>
+      </div>
+
+      <!-- ÉTAPE 2 -->
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; position:relative;">
+        <div style="background:#e0f2fe; color:#0284c7; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-weight:800; margin-bottom:14px;">2</div>
+        <h3 style="font-size:18px; color:var(--navy); margin-bottom:8px;">Proforma sous 2 heures</h3>
+        <p style="font-size:14px; color:var(--muted); margin:0;">Nos ingénieurs valident les compatibilités et vous émettent une Facture Proforma officielle (TVA/NINEA).</p>
+      </div>
+
+      <!-- ÉTAPE 3 -->
+      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; position:relative;">
+        <div style="background:#e0f2fe; color:#0284c7; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-weight:800; margin-bottom:14px;">3</div>
+        <h3 style="font-size:18px; color:var(--navy); margin-bottom:8px;">Livraison & Garantie</h3>
+        <p style="font-size:14px; color:var(--muted); margin:0;">Réception express sur site à Dakar (24h en stock ou 5-7j sur commande) avec garantie 6 mois incluse.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. CATÉGORIES -->
 <section class="section">
   <div class="container">
     <div class="section-heading">
@@ -51,7 +96,7 @@
   </div>
 </section>
 
-<!-- PRODUITS EN VEDETTE -->
+<!-- 5. PRODUITS EN VEDETTE -->
 <section class="section soft">
   <div class="container">
     <div class="section-heading">
@@ -89,7 +134,7 @@
   </div>
 </section>
 
-<!-- BANDEAU CTA B2B -->
+<!-- 6. BANDEAU CTA B2B -->
 <section class="cta-band">
   <div class="container cta-inner">
     <div>
