@@ -192,6 +192,13 @@ def _build_verify_url(token: str) -> str:
     return url_for("verify_email", token=token, _external=True)
 
 
+def _format_whatsapp_display(raw_number: str) -> tuple[str, str]:
+    digits = "".join(ch for ch in (raw_number or "") if ch.isdigit())
+    wa_url = f"https://wa.me/{digits}" if digits else ""
+    display = f"+{digits}" if digits else (raw_number or "+221 77 000 00 00")
+    return display, wa_url
+
+
 def _send_via_smtp(to_email: str, subject: str, text_body: str, html_body: str):
     if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
         raise RuntimeError("Configuration SMTP incomplète (SMTP_HOST, SMTP_USER, SMTP_PASSWORD).")
@@ -276,22 +283,57 @@ def _send_via_resend(to_email: str, subject: str, text_body: str, html_body: str
 
 
 def send_verification_email(to_email: str, full_name: str, verify_url: str) -> tuple[bool, str]:
-    subject = "Confirmez votre compte WATEX"
+    subject = "Bienvenue chez WATEX — Confirmez votre adresse e-mail"
+    wa_display, wa_url = _format_whatsapp_display(WHATSAPP_NUMBER)
+    contact_email = SMTP_FROM if "@" in SMTP_FROM else "contact@watex.sn"
+    site_url = APP_BASE_URL or "https://watex-app.onrender.com"
+
     text_body = (
         f"Bonjour {full_name},\n\n"
-        f"Merci pour votre inscription sur WATEX (West Africa Telecom Exchange).\n"
-        f"Veuillez confirmer votre adresse e-mail en cliquant sur le lien ci-dessous "
-        f"(valable 30 minutes) :\n\n{verify_url}\n\n"
-        f"Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n"
+        f"Bienvenue chez WATEX (West Africa Telecom Exchange) !\n"
+        f"Nous sommes spécialisés dans la fourniture d'équipements réseau, fibre optique & FTTH, "
+        f"infrastructure & énergie, ainsi que sécurité & accès pour les entreprises et opérateurs.\n\n"
+        f"Pour activer votre compte, veuillez confirmer votre adresse e-mail en cliquant sur le lien ci-dessous "
+        f"(valable 30 minutes), puis connectez-vous avec votre e-mail et votre mot de passe :\n\n"
+        f"{verify_url}\n\n"
+        f"Si vous n'êtes pas à l'origine de cette inscription, vous pouvez ignorer ce message.\n\n"
+        f"----------------------------------------\n"
+        f"Contacter WATEX :\n"
+        f"- E-mail : {contact_email}\n"
+        f"- WhatsApp / Téléphone : {wa_display}\n"
+        f"- Site web : {site_url}\n"
     )
+
+    wa_html = (
+        f'<li><strong>WhatsApp / Téléphone :</strong> '
+        f'<a href="{wa_url}" style="color:#0284c7;text-decoration:none;">{wa_display}</a></li>'
+        if wa_url
+        else f"<li><strong>WhatsApp / Téléphone :</strong> {wa_display}</li>"
+    )
+
     html_body = (
+        f"<div style=\"font-family:Arial,sans-serif;color:#0f172a;line-height:1.6;max-width:600px;\">"
         f"<p>Bonjour <strong>{full_name}</strong>,</p>"
-        f"<p>Merci pour votre inscription sur <strong>WATEX</strong> (West Africa Telecom Exchange).</p>"
-        f"<p><a href=\"{verify_url}\" style=\"display:inline-block;padding:10px 18px;"
+        f"<p><strong>Bienvenue chez WATEX (West Africa Telecom Exchange) !</strong></p>"
+        f"<p>Nous sommes spécialisés dans la fourniture d'équipements réseau, fibre optique & FTTH, "
+        f"infrastructure & énergie, ainsi que sécurité & accès pour accompagner vos projets et demandes de cotation.</p>"
+        f"<p>Pour finaliser la création de votre compte, veuillez confirmer votre adresse e-mail "
+        f"(lien valable 30 minutes), puis saisissez vos identifiants sur la page de connexion :</p>"
+        f"<p style=\"margin:20px 0;\">"
+        f"<a href=\"{verify_url}\" style=\"display:inline-block;padding:11px 20px;"
         f"background:#0284c7;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;\">"
         f"Confirmer mon adresse e-mail</a></p>"
-        f"<p>Ou copiez ce lien (valable 30 minutes) :<br><a href=\"{verify_url}\">{verify_url}</a></p>"
-        f"<p style=\"color:#64748b;font-size:12px;\">Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>"
+        f"<p style=\"font-size:13px;color:#475569;\">Ou copiez ce lien dans votre navigateur :<br>"
+        f"<a href=\"{verify_url}\" style=\"color:#0284c7;word-break:break-all;\">{verify_url}</a></p>"
+        f"<p style=\"font-size:12px;color:#64748b;\">Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>"
+        f"<hr style=\"border:none;border-top:1px solid #e2e8f0;margin:24px 0;\">"
+        f"<p style=\"margin:0 0 8px;font-weight:700;color:#0f172a;\">Contacter WATEX</p>"
+        f"<ul style=\"list-style:none;padding:0;margin:0;font-size:14px;color:#334155;\">"
+        f"<li><strong>E-mail :</strong> <a href=\"mailto:{contact_email}\" style=\"color:#0284c7;text-decoration:none;\">{contact_email}</a></li>"
+        f"{wa_html}"
+        f"<li><strong>Site web :</strong> <a href=\"{site_url}\" style=\"color:#0284c7;text-decoration:none;\">{site_url}</a></li>"
+        f"</ul>"
+        f"</div>"
     )
 
     provider = MAIL_PROVIDER
@@ -587,17 +629,19 @@ def verify_email(token: str):
             return redirect(url_for("register"))
 
         db.execute(
-            "UPDATE users SET is_verified = 1, last_seen = CURRENT_TIMESTAMP WHERE id = ?",
+            "UPDATE users SET is_verified = 1 WHERE id = ?",
             (user["id"],),
         )
         db.commit()
-        session.permanent = True
-        session["user_id"] = user["id"]
+        session.pop("user_id", None)
     finally:
         db.close()
 
-    flash("Votre adresse e-mail est confirmée et votre session est ouverte.", "success")
-    return redirect(url_for("quote"))
+    flash(
+        "Votre adresse e-mail est confirmée. Veuillez saisir votre e-mail et votre mot de passe pour vous connecter.",
+        "success",
+    )
+    return redirect(url_for("login", next=url_for("quote")))
 
 
 @app.route("/login", methods=["GET", "POST"])
