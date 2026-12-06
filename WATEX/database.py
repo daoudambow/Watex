@@ -1,4 +1,5 @@
-import os, sqlite3
+import os
+import sqlite3
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
@@ -111,7 +112,8 @@ def init_db(path=None):
                     phone TEXT,
                     country TEXT DEFAULT 'Sénégal',
                     password_hash TEXT NOT NULL,
-                    is_verified INTEGER NOT NULL DEFAULT 0,
+                    is_verified INTEGER DEFAULT 0,
+                    last_seen TIMESTAMP,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE TABLE IF NOT EXISTS quotations(
@@ -133,7 +135,8 @@ def init_db(path=None):
             for sql in [
                 "ALTER TABLE products ADD COLUMN IF NOT EXISTS image TEXT DEFAULT 'mikrotik-rb5009.jpg'",
                 "ALTER TABLE products ADD COLUMN IF NOT EXISTS badge TEXT DEFAULT 'stock_dakar'",
-                "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified INTEGER DEFAULT 0",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TIMESTAMP",
                 "ALTER TABLE quotations ADD COLUMN IF NOT EXISTS user_id BIGINT",
                 "ALTER TABLE quotations ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Nouveau'",
                 "ALTER TABLE quotations ADD COLUMN IF NOT EXISTS admin_note TEXT DEFAULT ''"
@@ -158,7 +161,8 @@ def init_db(path=None):
                     phone TEXT,
                     country TEXT DEFAULT 'Sénégal',
                     password_hash TEXT NOT NULL,
-                    is_verified INTEGER NOT NULL DEFAULT 0,
+                    is_verified INTEGER DEFAULT 0,
+                    last_seen TIMESTAMP,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE TABLE IF NOT EXISTS quotations(
@@ -183,8 +187,9 @@ def init_db(path=None):
             for col, ddl in [('image', "TEXT DEFAULT 'mikrotik-rb5009.jpg'"), ('badge', "TEXT DEFAULT 'stock_dakar'")]:
                 if col not in pc:
                     db.execute(f'ALTER TABLE products ADD COLUMN {col} {ddl}')
-            if 'is_verified' not in uc:
-                db.execute('ALTER TABLE users ADD COLUMN is_verified INTEGER NOT NULL DEFAULT 0')
+            for col, ddl in [('is_verified', 'INTEGER DEFAULT 0'), ('last_seen', 'TIMESTAMP')]:
+                if col not in uc:
+                    db.execute(f'ALTER TABLE users ADD COLUMN {col} {ddl}')
             for col, ddl in [('user_id', 'INTEGER'), ('status', "TEXT DEFAULT 'Nouveau'"), ('admin_note', "TEXT DEFAULT ''")]:
                 if col not in qc:
                     db.execute(f'ALTER TABLE quotations ADD COLUMN {col} {ddl}')
