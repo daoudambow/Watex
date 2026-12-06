@@ -22,7 +22,7 @@
           <span class="nav-user">{{ current_user.full_name }}</span>
           <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin:0;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn secondary" style="padding:9px 14px;font-size:13px;">Déconnexion</button>
+            <button type="submit" class="btn secondary">Déconnexion</button>
           </form>
         {% else %}
           <a href="{{ url_for('login') }}">Connexion</a>
