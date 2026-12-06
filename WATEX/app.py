@@ -55,6 +55,7 @@ ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "watex2026")
 WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "221770000000")
+CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "").strip()
 
 SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
@@ -276,23 +277,92 @@ def _send_via_resend(to_email: str, subject: str, text_body: str, html_body: str
 
 
 def send_verification_email(to_email: str, full_name: str, verify_url: str) -> tuple[bool, str]:
-    subject = "Confirmez votre compte WATEX"
+    subject = "Bienvenue sur WATEX — Confirmez votre adresse e-mail"
+    site_url = APP_BASE_URL or "https://watex-app.onrender.com"
+    contact_email = CONTACT_EMAIL or SMTP_FROM
+    whatsapp_display = (
+        f"+{WHATSAPP_NUMBER}"
+        if WHATSAPP_NUMBER and not WHATSAPP_NUMBER.startswith("+")
+        else WHATSAPP_NUMBER
+    )
+
     text_body = (
-        f"Bonjour {full_name},\n\n"
-        f"Merci pour votre inscription sur WATEX (West Africa Telecom Exchange).\n"
-        f"Veuillez confirmer votre adresse e-mail en cliquant sur le lien ci-dessous "
-        f"(valable 30 minutes) :\n\n{verify_url}\n\n"
+        f"Bienvenue sur WATEX, {full_name} !\n\n"
+        f"WATEX (West Africa Telecom Exchange) accompagne les opérateurs, intégrateurs et entreprises "
+        f"en équipements réseau et télécoms : routage & switching, fibre optique & FTTH, "
+        f"infrastructure & énergie, et sécurité & accès.\n\n"
+        f"Confirmez votre adresse e-mail pour activer votre compte (lien valable 30 minutes) :\n"
+        f"{verify_url}\n\n"
+        f"---\n"
+        f"Contacts WATEX :\n"
+        f"Site web : {site_url}\n"
+        f"E-mail : {contact_email}\n"
+        f"WhatsApp : {whatsapp_display}\n\n"
         f"Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n"
     )
-    html_body = (
-        f"<p>Bonjour <strong>{full_name}</strong>,</p>"
-        f"<p>Merci pour votre inscription sur <strong>WATEX</strong> (West Africa Telecom Exchange).</p>"
-        f"<p><a href=\"{verify_url}\" style=\"display:inline-block;padding:10px 18px;"
-        f"background:#0284c7;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;\">"
-        f"Confirmer mon adresse e-mail</a></p>"
-        f"<p>Ou copiez ce lien (valable 30 minutes) :<br><a href=\"{verify_url}\">{verify_url}</a></p>"
-        f"<p style=\"color:#64748b;font-size:12px;\">Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>"
-    )
+
+    html_body = f"""\
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bienvenue sur WATEX</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background-color:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;">
+          <tr>
+            <td style="background-color:#0f172a;padding:24px 28px;color:#ffffff;">
+              <div style="font-size:20px;font-weight:700;letter-spacing:0.5px;">WATEX</div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:4px;">West Africa Telecom Exchange</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px;">
+              <h1 style="margin:0 0 12px;font-size:20px;color:#0f172a;">Bienvenue {full_name} !</h1>
+              <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#334155;">
+                Nous sommes heureux de vous accueillir sur <strong>WATEX</strong> (<em>West Africa Telecom Exchange</em>), votre plateforme dédiée aux équipements et solutions télécoms en Afrique de l'Ouest : <strong>routage & switching</strong>, <strong>fibre optique & FTTH</strong>, <strong>infrastructure & énergie</strong> et <strong>sécurité & accès</strong>.
+              </p>
+              <p style="margin:0 0 22px;font-size:14px;line-height:1.6;color:#334155;">
+                Pour activer votre espace et demander vos devis en toute simplicité, confirmez votre adresse e-mail (lien valable <strong>30 minutes</strong>) :
+              </p>
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 22px;">
+                <tr>
+                  <td align="center" style="background-color:#0284c7;border-radius:6px;">
+                    <a href="{verify_url}" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">
+                      Confirmer mon adresse e-mail
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 20px;font-size:12px;line-height:1.5;color:#64748b;word-break:break-all;">
+                Ou copiez ce lien (valable 30 minutes) :<br>
+                <a href="{verify_url}" style="color:#0284c7;text-decoration:underline;">{verify_url}</a>
+              </p>
+              <div style="background-color:#f8fafc;border-left:3px solid #0284c7;padding:12px 14px;border-radius:4px;font-size:12px;line-height:1.5;color:#475569;">
+                Si vous n'êtes pas à l'origine de cette demande, ignorez simplement ce message.
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:20px 28px;font-size:12px;line-height:1.6;color:#475569;">
+              <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">WATEX — Contacts</div>
+              <div>Site web : <a href="{site_url}" style="color:#0284c7;text-decoration:none;">{site_url}</a></div>
+              <div>E-mail : <a href="mailto:{contact_email}" style="color:#0284c7;text-decoration:none;">{contact_email}</a></div>
+              <div>WhatsApp : {whatsapp_display}</div>
+              <div style="margin-top:10px;color:#94a3b8;font-size:11px;">© WATEX — West Africa Telecom Exchange</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+"""
 
     provider = MAIL_PROVIDER
     if not provider:
@@ -454,10 +524,11 @@ def quote():
         try:
             db.execute(
                 """
-                INSERT INTO quotations (name, company, email, phone, country, product, quantity, details, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Nouveau')
+                INSERT INTO quotations (user_id, name, company, email, phone, country, product, quantity, details, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Nouveau')
                 """,
                 (
+                    user["id"] if user else None,
                     form_data["name"],
                     form_data["company"],
                     form_data["email"],
