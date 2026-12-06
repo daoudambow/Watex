@@ -3,17 +3,25 @@
 {% block content %}
 <section class="page-hero">
   <div class="container">
-    <span class="eyebrow">VOTRE PROJET</span>
-    <h1>Demander une cotation</h1>
-    <p>Transmettez votre besoin. Les champs marqués d'un astérisque sont obligatoires.</p>
+    <span class="eyebrow">COTATION & APPROVISIONNEMENT</span>
+    <h1>Demander un devis</h1>
+    <p>Précisez vos équipements réseau, fibre optique, infrastructure ou sécurité afin de recevoir une proposition adaptée.</p>
   </div>
 </section>
 
 <section class="section">
   <div class="container form-layout">
     <div class="form-intro">
-      <h2>Parlons de votre besoin technique.</h2>
-      <p>Précisez le matériel, la quantité et les caractéristiques utiles.</p>
+      <h2>Votre besoin en détail</h2>
+      <p>Indiquez les références souhaitées, les quantités estimées et votre délai cible (Stock Dakar ou Express Europe).</p>
+      <div class="info-panel">
+        <strong>Conseils pour une réponse rapide :</strong>
+        <ol>
+          <li>Sélectionnez l'équipement concerné ou précisez la référence exacte.</li>
+          <li>Indiquez la quantité et le pays / site de livraison.</li>
+          <li>Ajoutez toute contrainte technique ou de déploiement dans les détails.</li>
+        </ol>
+      </div>
     </div>
 
     <form method="post" action="{{ url_for('quote') }}" class="quote-form">
@@ -22,47 +30,56 @@
       <div class="form-row">
         <label>
           Nom complet *
-          <input name="name" value="{{ user.full_name if user else '' }}" required>
+          <input type="text" name="name" value="{{ form_data.name if form_data else '' }}" required>
         </label>
         <label>
           Entreprise
-          <input name="company" value="{{ user.company if user else '' }}">
+          <input type="text" name="company" value="{{ form_data.company if form_data else '' }}">
         </label>
       </div>
 
       <div class="form-row">
         <label>
           Email professionnel *
-          <input type="email" name="email" value="{{ user.email if user else '' }}" required>
+          <input type="email" name="email" value="{{ form_data.email if form_data else '' }}" required>
         </label>
         <label>
           Téléphone / WhatsApp
-          <input name="phone" value="{{ user.phone if user else '' }}">
+          <input type="text" name="phone" value="{{ form_data.phone if form_data else '' }}">
         </label>
       </div>
 
       <div class="form-row">
         <label>
-          Pays
-          <input name="country" value="{{ user.country if user and user.country else 'Sénégal' }}">
+          Pays de livraison
+          <input type="text" name="country" value="{{ form_data.country if form_data and form_data.country else 'Sénégal' }}">
         </label>
         <label>
-          Équipement recherché *
-          <input name="product" value="{{ selected_product or '' }}" required>
+          Quantité
+          <input type="text" name="quantity" value="{{ form_data.quantity if form_data and form_data.quantity else '1' }}">
         </label>
       </div>
 
       <label>
-        Quantité
-        <input type="number" name="quantity" min="1" value="1">
+        Produit / Équipement souhaité
+        <select name="product">
+          <option value="">— Sélectionner un produit ou préciser ci-dessous —</option>
+          {% set current_prod = form_data.product if form_data else '' %}
+          {% for p in products %}
+            <option value="{{ p.name }}" {% if current_prod == p.name %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+          {% if current_prod and current_prod not in products|map(attribute='name')|list %}
+            <option value="{{ current_prod }}" selected>{{ current_prod }}</option>
+          {% endif %}
+        </select>
       </label>
 
       <label>
-        Précisions
-        <textarea name="details" rows="5"></textarea>
+        Détails de la demande *
+        <textarea name="details" rows="5" required placeholder="Décrivez votre besoin technique, variantes, délais ou conditions...">{{ form_data.details if form_data else '' }}</textarea>
       </label>
 
-      <button class="btn primary full" type="submit">Envoyer ma demande</button>
+      <button class="btn primary full" type="submit">Envoyer la demande de devis</button>
     </form>
   </div>
 </section>

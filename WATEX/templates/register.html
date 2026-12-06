@@ -33,8 +33,9 @@
 
     <form method="post" action="{{ url_for('register') }}" class="quote-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      {% if request.args.get('next') %}
-        <input type="hidden" name="next" value="{{ request.args.get('next') }}">
+      {% set next_val = form_data.next if form_data and form_data.next else request.args.get('next', '') %}
+      {% if next_val %}
+        <input type="hidden" name="next" value="{{ next_val }}">
       {% endif %}
 
       <div class="form-row">

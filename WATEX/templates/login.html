@@ -14,6 +14,13 @@
     <div class="form-intro">
       <h2>Accédez à vos demandes WATEX</h2>
       <p>Utilisez l'adresse e-mail et le mot de passe renseignés lors de votre inscription.</p>
+
+      {% if verify_url %}
+        <div class="notice error" style="margin-top:16px;">
+          <strong>Lien de confirmation direct (valable 30 minutes) :</strong><br>
+          <a href="{{ verify_url }}" class="text-link" style="word-break:break-all;">{{ verify_url }}</a>
+        </div>
+      {% endif %}
     </div>
 
     <form method="post" action="{{ url_for('login') }}" class="quote-form">
