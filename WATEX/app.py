@@ -54,7 +54,7 @@ ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
 ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "")
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "watex2026")
-WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "221770000000")
+WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "221771434837")
 
 SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
