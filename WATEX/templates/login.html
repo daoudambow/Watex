@@ -18,11 +18,11 @@
 
     <form method="post" action="{{ url_for('login') }}" class="quote-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="next" value="{{ next_url or '' }}">
+      <input type="hidden" name="next" value="{{ next_url or request.args.get('next', '') }}">
 
       <label>
         Email professionnel *
-        <input type="email" name="email" required>
+        <input type="email" name="email" value="{{ email or '' }}" required>
       </label>
 
       <label>
@@ -33,7 +33,8 @@
       <button class="btn primary full" type="submit">Se connecter</button>
 
       <p class="small-note">
-        Pas encore de compte ? <a class="text-link" href="{{ url_for('register') }}">Créer un compte</a>.
+        Pas encore de compte ?
+        <a class="text-link" href="{{ url_for('register', next=next_url or request.args.get('next', '')) if (next_url or request.args.get('next')) else url_for('register') }}">Créer un compte</a>.
       </p>
     </form>
   </div>

@@ -22,37 +22,47 @@
           <li>Réponse rapide de notre équipe technique et commerciale.</li>
         </ol>
       </div>
+
+      {% if verify_url %}
+        <div class="notice error" style="margin-top:16px;">
+          <strong>Lien de confirmation direct (valable 30 minutes) :</strong><br>
+          <a href="{{ verify_url }}" class="text-link" style="word-break:break-all;">{{ verify_url }}</a>
+        </div>
+      {% endif %}
     </div>
 
     <form method="post" action="{{ url_for('register') }}" class="quote-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if request.args.get('next') %}
+        <input type="hidden" name="next" value="{{ request.args.get('next') }}">
+      {% endif %}
 
       <div class="form-row">
         <label>
           Nom complet *
-          <input type="text" name="full_name" required>
+          <input type="text" name="full_name" value="{{ form_data.full_name if form_data else '' }}" required>
         </label>
         <label>
           Entreprise
-          <input type="text" name="company">
+          <input type="text" name="company" value="{{ form_data.company if form_data else '' }}">
         </label>
       </div>
 
       <div class="form-row">
         <label>
           Email professionnel *
-          <input type="email" name="email" required>
+          <input type="email" name="email" value="{{ form_data.email if form_data else '' }}" required>
         </label>
         <label>
           Téléphone / WhatsApp
-          <input type="text" name="phone">
+          <input type="text" name="phone" value="{{ form_data.phone if form_data else '' }}">
         </label>
       </div>
 
       <div class="form-row">
         <label>
           Pays
-          <input type="text" name="country" value="Sénégal">
+          <input type="text" name="country" value="{{ form_data.country if form_data and form_data.country else 'Sénégal' }}">
         </label>
         <label>
           Mot de passe *

@@ -344,6 +344,25 @@ def _verify_email_token(token: str) -> str | None:
         return None
 
 
+def _safe_next_url(raw_next: str | None) -> str:
+    candidate = (raw_next or "").strip()
+    if candidate.startswith("/") and not candidate.startswith("//"):
+        return candidate
+    return url_for("quote")
+
+
+def user_login_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if not getattr(g, "current_user", None):
+            flash("Veuillez vous inscrire ou vous connecter pour demander une cotation.", "error")
+            next_url = request.full_path if request.query_string else request.path
+            return redirect(url_for("login", next=next_url))
+        return fn(*args, **kwargs)
+
+    return wrapper
+
+
 def admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -425,6 +444,7 @@ def about():
 
 
 @app.route("/quote", methods=["GET", "POST"])
+@user_login_required
 def quote():
     selected_product = request.args.get("product", "").strip()
     db = get_db()
@@ -582,8 +602,9 @@ def verify_email(token: str):
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    next_param = request.args.get("next") or request.form.get("next") or ""
     if getattr(g, "current_user", None):
-        return redirect(url_for("quote"))
+        return redirect(_safe_next_url(next_param))
 
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
@@ -597,7 +618,7 @@ def login():
             ).fetchone()
             if not user or not check_password_hash(user["password_hash"], password):
                 flash("Adresse e-mail ou mot de passe incorrect.", "error")
-                return render_template("login.html", email=email)
+                return render_template("login.html", email=email, next_url=next_param)
 
             if not user["is_verified"]:
                 token = _generate_verify_token(user["email"])
@@ -613,7 +634,7 @@ def login():
                         f"Compte non vérifié. Confirmez votre e-mail via ce lien (30 min) : {verify_url}",
                         "error",
                     )
-                return render_template("login.html", email=email, verify_url=verify_url)
+                return render_template("login.html", email=email, verify_url=verify_url, next_url=next_param)
 
             db.execute(
                 "UPDATE users SET last_seen = CURRENT_TIMESTAMP WHERE id = ?",
@@ -626,9 +647,9 @@ def login():
             db.close()
 
         flash("Connexion réussie.", "success")
-        return redirect(url_for("quote"))
+        return redirect(_safe_next_url(next_param))
 
-    return render_template("login.html", email="")
+    return render_template("login.html", email="", next_url=next_param)
 
 
 @app.post("/logout")
@@ -894,5 +915,5 @@ def admin_delete_product(product_id: int):
 
 if __name__ == "__main__":
     ensure_db_initialized()
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=os.environ.get("FLASK_DEBUG") == "1")
+    port = int(os.environ.get("PORT", "5000"))
+    app.run(host="0.0.0.0", port=port, debug=os.environ.get("FLASK_DEBUG", "0") == "1")
