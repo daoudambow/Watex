@@ -87,7 +87,7 @@ h1, h2, h3, p {
 .site-header nav a {
   text-decoration: none;
   font-weight: 600;
-  transition: color 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 .site-header nav a:hover,
@@ -119,18 +119,20 @@ h1, h2, h3, p {
 }
 
 .nav-admin {
-  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  background: #e0f2fe !important;
   border: none;
-  color: inherit !important;
-  padding: 0;
-  border-radius: 0;
-  font-weight: 600;
-  transition: color 0.15s ease;
+  color: #0369a1 !important;
+  padding: 7px 14px !important;
+  border-radius: 999px;
+  font-weight: 700 !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .nav-admin:hover {
-  background: transparent !important;
-  color: var(--blue) !important;
+  background: #bae6fd !important;
+  color: var(--navy) !important;
 }
 
 .site-header nav .btn.secondary {
@@ -478,6 +480,155 @@ h1, h2, h3, p {
   margin: 10px 0;
 }
 
+.admin-header-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 36px;
+}
+
+.kpi-card {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 18px 20px;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: #bae6fd;
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.07);
+}
+
+.kpi-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.kpi-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--navy);
+  line-height: 1.15;
+}
+
+.kpi-sub {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.badge-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.badge-online {
+  background: #e9fbf2;
+  color: #12633b;
+}
+
+.badge-verified {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.hash-code {
+  display: block;
+  max-width: 460px;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12px;
+  color: #334155;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  word-break: break-all;
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 16px 0 20px;
+}
+
+.filter-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.filter-inline select {
+  padding: 9px 12px;
+  border: 1px solid #cbd8e5;
+  border-radius: 8px;
+  background: var(--white);
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.btn-sm:hover {
+  transform: translateY(-1px);
+}
+
+.btn-sm.primary {
+  background: var(--blue);
+  color: var(--white);
+}
+
+.btn-sm.primary:hover {
+  background: #0369a1;
+}
+
+.btn-sm.secondary {
+  background: var(--white);
+  color: var(--navy);
+  border-color: #cbd8e5;
+}
+
+.btn-sm.secondary:hover {
+  border-color: var(--blue);
+  background: #f8fbfe;
+}
+
 .filter {
   display: flex;
   align-items: center;
@@ -679,6 +830,12 @@ h1, h2, h3, p {
 }
 
 /* Responsive */
+@media (max-width: 1024px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (max-width: 850px) {
   .hero-grid,
   .form-layout,
@@ -725,7 +882,8 @@ h1, h2, h3, p {
   }
   .category-grid,
   .product-grid,
-  .form-row {
+  .form-row,
+  .kpi-grid {
     grid-template-columns: 1fr;
   }
   .section {
