@@ -17,22 +17,33 @@
       </a>
 
       <nav aria-label="Navigation principale">
-        <a href="{{ url_for('index') }}">Accueil</a>
-        <a href="{{ url_for('catalogue') }}">Catalogue Pro</a>
-        <a href="{{ url_for('about') }}">À propos</a>
-        <a href="{{ url_for('quote') }}" class="nav-cta">Demander un devis</a>
+        <!-- CAS 1 : QUAND TU ES DANS L'ESPACE ADMIN (/admin) -->
+        {% if request.path.startswith('/admin') %}
+          <a href="{{ url_for('index') }}" target="_blank" style="color:var(--blue); font-weight:700;">Voir le site public ↗</a>
+          {% if session.get("is_admin") %}
+            <form method="post" action="{{ url_for('admin_logout') }}" style="display:inline;margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn secondary" style="padding:4px 10px; font-size:13px; color:#dc2626 !important; border-color:#fca5a5 !important;">Déconnexion Admin</button>
+            </form>
+          {% endif %}
 
-        {% if session.get("is_admin") %}
-          <a href="{{ url_for('admin_dashboard') }}" class="nav-admin">Espace Admin</a>
-        {% elif current_user %}
-          <span class="nav-user">{{ current_user.full_name }}</span>
-          <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin:0;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn secondary" style="padding:4px 8px; font-size:13px;">Déconnexion</button>
-          </form>
+        <!-- CAS 2 : SUR TOUT LE SITE PUBLIC (ZÉRO LIEN ADMIN POUR LES CLIENTS) -->
         {% else %}
-          <a href="{{ url_for('login') }}">Connexion</a>
-          <a href="{{ url_for('register') }}" style="color:var(--blue); font-weight:700;">S'inscrire</a>
+          <a href="{{ url_for('index') }}">Accueil</a>
+          <a href="{{ url_for('catalogue') }}">Catalogue Pro</a>
+          <a href="{{ url_for('about') }}">À propos</a>
+          <a href="{{ url_for('quote') }}" class="nav-cta">Demander un devis</a>
+
+          {% if current_user %}
+            <span class="nav-user">{{ current_user.full_name }}</span>
+            <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn secondary" style="padding:4px 8px; font-size:13px;">Déconnexion</button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('login') }}">Connexion</a>
+            <a href="{{ url_for('register') }}" style="color:var(--blue); font-weight:700;">S'inscrire</a>
+          {% endif %}
         {% endif %}
       </nav>
     </div>
@@ -73,7 +84,7 @@
   </footer>
 
   <!-- BOUTON FLOTTANT WHATSAPP PERMANENT -->
-  {% if whatsapp_number %}
+  {% if whatsapp_number and not request.path.startswith('/admin') %}
   <a href="https://wa.me/{{ whatsapp_number|replace('+', '')|replace(' ', '') }}?text=Bonjour%20WATEX,%20je%20souhaite%20une%20cotation%20urgente%20pour%20du%20matériel%20réseau." 
      target="_blank" 
      style="position:fixed; bottom:20px; right:20px; background:#25D366; color:white; padding:12px 18px; border-radius:50px; font-weight:bold; text-decoration:none; box-shadow:0 4px 15px rgba(0,0,0,0.25); z-index:9999; display:flex; align-items:center; gap:8px; font-size:14px;">
