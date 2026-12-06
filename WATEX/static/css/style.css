@@ -119,17 +119,39 @@ h1, h2, h3, p {
 }
 
 .nav-admin {
-  border: 1px solid var(--navy);
-  color: var(--navy) !important;
-  padding: 9px 15px;
-  border-radius: 7px;
+  background: transparent;
+  border: none;
+  color: inherit !important;
+  padding: 0;
+  border-radius: 0;
   font-weight: 600;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: color 0.15s ease;
 }
 
 .nav-admin:hover {
-  background: var(--navy);
-  color: var(--white) !important;
+  background: transparent !important;
+  color: var(--blue) !important;
+}
+
+.site-header nav .btn.secondary {
+  background: transparent !important;
+  border: none !important;
+  color: inherit !important;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  padding: 0 !important;
+  border-radius: 0;
+  transform: none !important;
+  box-shadow: none !important;
+  transition: color 0.15s ease;
+}
+
+.site-header nav .btn.secondary:hover {
+  background: transparent !important;
+  border: none !important;
+  color: var(--blue) !important;
+  transform: none !important;
 }
 
 /* Hero */
