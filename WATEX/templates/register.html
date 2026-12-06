@@ -1,32 +1,35 @@
 {% extends "base.html" %}
-{% block title %}Inscription — WATEX{% endblock %}
+{% block title %}Création de Compte Professionnel — WATEX{% endblock %}
+
 {% block content %}
 <section class="page-hero">
   <div class="container">
-    <span class="eyebrow">ESPACE CLIENT WATEX</span>
-    <h1>Créer un compte</h1>
-    <p>Inscrivez-vous pour demander une cotation ou passer commande en toute sécurité.</p>
+    <span class="eyebrow">ESPACE PRO & ACHATS IT</span>
+    <h1>Créer un Compte Professionnel</h1>
+    <p>Accédez aux cotations préférentielles, au suivi de vos commandes et au support technique dédié.</p>
   </div>
 </section>
 
 <section class="section">
   <div class="container form-layout">
     <div class="form-intro">
-      <h2>Votre compte professionnel WATEX</h2>
-      <p>Renseignez vos coordonnées pour enregistrer votre profil et recevoir un e-mail de confirmation.</p>
-      <div class="info-panel">
-        <strong>Pourquoi créer un compte ?</strong>
-        <ol>
-          <li>Accès à la demande de cotation et aux commandes.</li>
-          <li>Suivi centralisé de vos informations en base de données.</li>
-          <li>Réponse rapide de notre équipe technique et commerciale.</li>
+      <h2>Votre accès partenaire WATEX</h2>
+      <p>Créez votre profil d'acheteur ou d'intégrateur réseau pour centraliser vos demandes de factures proforma.</p>
+      
+      <div class="info-panel" style="background:#f8fafc; border-left:4px solid #0284c7; padding:18px; border-radius:8px; margin:20px 0;">
+        <strong style="color:#0f172a;">Avantages du compte B2B :</strong>
+        <ol style="padding-left:18px; margin-top:8px; font-size:14px; color:#334155;">
+          <li>Tarification dégressive sur les volumes (Switching, Fibre, Serveurs).</li>
+          <li>Historique de vos factures proforma et commandes express.</li>
+          <li>Traitement prioritaire de vos cotations sous 2 heures ouvrées.</li>
         </ol>
       </div>
 
       {% if verify_url %}
-        <div class="notice error" style="margin-top:16px;">
-          <strong>Lien de confirmation direct (valable 30 minutes) :</strong><br>
-          <a href="{{ verify_url }}" class="text-link" style="word-break:break-all;">{{ verify_url }}</a>
+        <div class="notice error" style="background:#fef2f2; border:1px solid #fecaca; padding:16px; border-radius:8px; margin-top:20px;">
+          <strong style="color:#991b1b; display:block; margin-bottom:6px;">⚡ Activation directe de votre compte :</strong>
+          <p style="font-size:13px; color:#7f1d1d; margin:0 0 10px 0;">Si vous n'avez pas encore reçu l'e-mail automatique, activez immédiatement votre compte via ce lien :</p>
+          <a href="{{ verify_url }}" class="text-link" style="word-break:break-all; font-weight:600; color:#0284c7; font-size:13px;">{{ verify_url }}</a>
         </div>
       {% endif %}
     </div>
@@ -40,41 +43,50 @@
 
       <div class="form-row">
         <label>
-          Nom complet *
-          <input type="text" name="full_name" value="{{ form_data.full_name if form_data else '' }}" required>
+          Nom & Prénom *
+          <input type="text" name="full_name" value="{{ form_data.full_name if form_data else '' }}" required placeholder="Ex : Mamadou Ndiaye">
         </label>
         <label>
-          Entreprise
-          <input type="text" name="company" value="{{ form_data.company if form_data else '' }}">
+          Entreprise / Structure
+          <input type="text" name="company" value="{{ form_data.company if form_data else '' }}" placeholder="Ex : Sous-traitant Sonatel / Clinique X">
         </label>
       </div>
 
       <div class="form-row">
         <label>
           Email professionnel *
-          <input type="email" name="email" value="{{ form_data.email if form_data else '' }}" required>
+          <input type="email" name="email" value="{{ form_data.email if form_data else '' }}" required placeholder="m.ndiaye@entreprise.sn">
         </label>
         <label>
-          Téléphone / WhatsApp
-          <input type="text" name="phone" value="{{ form_data.phone if form_data else '' }}">
+          Téléphone / WhatsApp *
+          <input type="text" name="phone" value="{{ form_data.phone if form_data else '' }}" required placeholder="+221 77 000 00 00">
         </label>
       </div>
 
       <div class="form-row">
         <label>
-          Pays
-          <input type="text" name="country" value="{{ form_data.country if form_data and form_data.country else 'Sénégal' }}">
+          Pays / Ville de rattachement
+          <input type="text" name="country" value="{{ form_data.country if form_data and form_data.country else 'Sénégal (Dakar)' }}">
         </label>
         <label>
-          Mot de passe *
-          <input type="password" name="password" minlength="6" required>
+          Mot de passe (Min. 6 caractères) *
+          <input type="password" name="password" minlength="6" required placeholder="••••••••">
         </label>
       </div>
 
-      <button class="btn primary full" type="submit">S'inscrire et recevoir la confirmation</button>
+      <div class="form-row">
+        <label style="width:100%;">
+          Confirmer le mot de passe *
+          <input type="password" name="confirm_password" minlength="6" required placeholder="••••••••">
+        </label>
+      </div>
 
-      <p class="small-note">
-        Déjà inscrit ? <a class="text-link" href="{{ url_for('login') }}">Connectez-vous ici</a>.
+      <button class="btn primary full" type="submit" style="padding:14px; font-size:16px; font-weight:700; margin-top:10px;">
+        Créer mon Compte Professionnel
+      </button>
+
+      <p class="small-note" style="text-align:center; margin-top:18px; font-size:14px; color:#64748b;">
+        Vous avez déjà un compte ? <a class="text-link" href="{{ url_for('login') }}" style="color:#0284c7; font-weight:600; text-decoration:none;">Connectez-vous ici</a>.
       </p>
     </form>
   </div>

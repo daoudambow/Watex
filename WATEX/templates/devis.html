@@ -1,69 +1,95 @@
 {% extends "base.html" %}
-{% block title %}Demander un devis — WATEX{% endblock %}
+{% block title %}Demande de Cotation B2B — WATEX{% endblock %}
+
 {% block content %}
 <section class="page-hero">
   <div class="container">
-    <span class="eyebrow">COTATION & APPROVISIONNEMENT</span>
-    <h1>Demander un devis</h1>
-    <p>Précisez vos équipements réseau, fibre optique, infrastructure ou sécurité afin de recevoir une proposition adaptée.</p>
+    <span class="eyebrow">APPROVISIONNEMENT RÉSEAUX & TÉLÉCOMS</span>
+    <h1>Demande de Cotation / Facture Proforma</h1>
+    <p>Équipements réseau, fibre optique & FTTH, infrastructure et sécurité certifiés pour entreprises et intégrateurs.</p>
   </div>
 </section>
 
 <section class="section">
   <div class="container form-layout">
+    <!-- COLONNE GAUCHE : RÉASSURANCE B2B -->
     <div class="form-intro">
-      <h2>Votre besoin en détail</h2>
-      <p>Indiquez les références souhaitées, les quantités estimées et votre délai cible (Stock Dakar ou Express Europe).</p>
-      <div class="info-panel">
-        <strong>Conseils pour une réponse rapide :</strong>
-        <ol>
-          <li>Sélectionnez l'équipement concerné ou précisez la référence exacte.</li>
-          <li>Indiquez la quantité et le pays / site de livraison.</li>
-          <li>Ajoutez toute contrainte technique ou de déploiement dans les détails.</li>
-        </ol>
+      <h2>Votre besoin en équipement</h2>
+      <p>Indiquez vos références cibles, les volumes souhaités et vos délais de livraison (Stock Dakar 24h ou Commande Express Europe 5-7 jours).</p>
+
+      <div class="info-panel" style="background:#f8fafc; border-left:4px solid #0284c7; padding:18px; border-radius:8px; margin:20px 0;">
+        <strong style="color:#0f172a;">Engagements de service WATEX :</strong>
+        <ul style="padding-left:18px; margin-top:8px; font-size:14px; color:#334155;">
+          <li>Facture Proforma normalisée (TVA / NINEA) sous 2 heures ouvrées.</li>
+          <li>Matériel certifié Grade A testé en laboratoire (Garantie 6 mois).</li>
+          <li>Support et dimensionnement technique par des ingénieurs télécom.</li>
+        </ul>
       </div>
+
+      {% if whatsapp_number %}
+      <div style="background:#ecfdf5; border:1px solid #a7f3d0; padding:16px; border-radius:8px; margin-top:15px;">
+        <strong style="color:#065f46; display:block; margin-bottom:5px;">⚡ Chiffrage express sur bordereau ?</strong>
+        <p style="font-size:13px; color:#047857; margin:0 0 10px 0;">Transmettez directement votre liste d'équipements sur notre ligne WhatsApp technique.</p>
+        <a href="https://wa.me/{{ whatsapp_number|replace('+', '')|replace(' ', '') }}?text=Bonjour%20WATEX,%20je%20souhaite%20une%20cotation%20urgente%20pour%20du%20matériel%20réseau." 
+           target="_blank" 
+           style="display:inline-block; background:#10b981; color:#ffffff; padding:9px 15px; border-radius:6px; font-weight:700; text-decoration:none; font-size:13px;">
+          💬 Échanger avec un Ingénieur WhatsApp
+        </a>
+      </div>
+      {% endif %}
     </div>
 
+    <!-- COLONNE DROITE : LE FORMULAIRE DE COTATION -->
     <form method="post" action="{{ url_for('quote') }}" class="quote-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
+      <!-- PIÈGE INVISIBLE ANTI-ROBOT (HONEYPOT) -->
+      <div style="display:none !important; visibility:hidden !important;" aria-hidden="true">
+        <label for="website_url_check">Ne pas remplir ce champ si vous êtes humain</label>
+        <input type="text" id="website_url_check" name="website_url_check" tabindex="-1" autocomplete="off">
+      </div>
+
+      <!-- LIGNE 1 : IDENTITÉ -->
       <div class="form-row">
         <label>
-          Nom complet *
-          <input type="text" name="name" value="{{ form_data.name if form_data else '' }}" required>
+          Nom & Prénom du responsable *
+          <input type="text" name="name" value="{{ form_data.name if form_data else '' }}" required placeholder="Ex : Mamadou Ndiaye">
         </label>
         <label>
-          Entreprise
-          <input type="text" name="company" value="{{ form_data.company if form_data else '' }}">
+          Entreprise / Structure
+          <input type="text" name="company" value="{{ form_data.company if form_data else '' }}" placeholder="Ex : Sous-traitant Sonatel / Clinique X">
         </label>
       </div>
 
+      <!-- LIGNE 2 : COORDONNÉES DIRECTES -->
       <div class="form-row">
         <label>
           Email professionnel *
-          <input type="email" name="email" value="{{ form_data.email if form_data else '' }}" required>
+          <input type="email" name="email" value="{{ form_data.email if form_data else '' }}" required placeholder="m.ndiaye@entreprise.sn">
         </label>
         <label>
-          Téléphone / WhatsApp
-          <input type="text" name="phone" value="{{ form_data.phone if form_data else '' }}">
+          Téléphone / WhatsApp direct *
+          <input type="text" name="phone" value="{{ form_data.phone if form_data else '' }}" required placeholder="+221 77 000 00 00">
         </label>
       </div>
 
+      <!-- LIGNE 3 : LOGISTIQUE & VOLUME -->
       <div class="form-row">
         <label>
-          Pays de livraison
-          <input type="text" name="country" value="{{ form_data.country if form_data and form_data.country else 'Sénégal' }}">
+          Pays & Ville de livraison
+          <input type="text" name="country" value="{{ form_data.country if form_data and form_data.country else 'Sénégal (Dakar)' }}">
         </label>
         <label>
-          Quantité
-          <input type="text" name="quantity" value="{{ form_data.quantity if form_data and form_data.quantity else '1' }}">
+          Quantité estimée *
+          <input type="text" name="quantity" value="{{ form_data.quantity if form_data and form_data.quantity else '1' }}" required placeholder="Ex : 2 unités ou 500 mètres">
         </label>
       </div>
 
+      <!-- LIGNE 4 : MATÉRIEL CONCERNÉ -->
       <label>
-        Produit / Équipement souhaité
+        Équipement ciblé au catalogue
         <select name="product">
-          <option value="">— Sélectionner un produit ou préciser ci-dessous —</option>
+          <option value="">— Sélectionner un équipement (ou préciser ci-dessous) —</option>
           {% set current_prod = form_data.product if form_data else '' %}
           {% for p in products %}
             <option value="{{ p.name }}" {% if current_prod == p.name %}selected{% endif %}>{{ p.name }}</option>
@@ -74,12 +100,20 @@
         </select>
       </label>
 
+      <!-- LIGNE 5 : DÉTAILS TECHNIQUES & CONDITIONS -->
       <label>
-        Détails de la demande *
-        <textarea name="details" rows="5" required placeholder="Décrivez votre besoin technique, variantes, délais ou conditions...">{{ form_data.details if form_data else '' }}</textarea>
+        Détails de la demande / Références complémentaires *
+        <textarea name="details" rows="5" required placeholder="Précisez votre besoin (ex: Switch 24 ports PoE+ 370W, connecteurs SFP+ 10G, délai souhaité en stock Dakar ou commande Europe)...">{{ form_data.details if form_data else '' }}</textarea>
       </label>
 
-      <button class="btn primary full" type="submit">Envoyer la demande de devis</button>
+      <!-- BOUTON D'ACTION -->
+      <button class="btn primary full" type="submit" style="padding:15px; font-size:16px; font-weight:700; margin-top:10px;">
+        Recevoir ma Facture Proforma sous 2h
+      </button>
+
+      <p class="small-note" style="text-align:center; margin-top:14px; font-size:12px; color:#64748b;">
+        🔒 Données professionnelles protégées. Devis gratuit sans engagement d'achat.
+      </p>
     </form>
   </div>
 </section>

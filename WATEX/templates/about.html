@@ -1,6 +1,48 @@
 {% extends "base.html" %}
-{% block title %}À propos — WATEX{% endblock %}
+{% block title %}À propos de WATEX — West Africa Telecom Exchange{% endblock %}
+
 {% block content %}
-<section class="page-hero"><div class="container"><span class="eyebrow">NOTRE AMBITION</span><h1>Faciliter le sourcing télécom en Afrique de l'Ouest.</h1><p>WATEX — West Africa Telecom Exchange — est conçu comme un point de contact B2B entre les besoins des professionnels et les offres de fournisseurs en équipements réseaux et télécoms.</p></div></section>
-<section class="section"><div class="container about-grid"><div><h2>Un modèle orienté cotation</h2><p>Le prototype fonctionne sans gestion de stock : le client décrit son besoin, puis une recherche fournisseur et une proposition commerciale peuvent être réalisées. Les conditions d'approvisionnement doivent être confirmées au cas par cas.</p></div><div class="info-panel"><h3>Nos domaines</h3><ul><li>Fibre optique et FTTH</li><li>Routage et switching</li><li>Wi-Fi et radio</li><li>Serveurs et VoIP</li></ul></div></div></section>
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">NOTRE MISSION INDUSTRIELLE</span>
+    <h1>L'approvisionnement Réseau B2B de référence</h1>
+    <p>WATEX connecte les entreprises, opérateurs et intégrateurs d'Afrique de l'Ouest aux meilleurs gisements d'équipements télécoms certifiés.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container about-grid">
+    <div>
+      <h2>Pourquoi WATEX ?</h2>
+      <p>Sur le marché ouest-africain, les PME, banques et intégrateurs télécoms font face à un dilemme permanent : le matériel neuf importé coûte excessivement cher et met des semaines à être livré, tandis que le marché informel ne propose ni garantie, ni facture normalisée, ni support technique.</p>
+      
+      <p><strong>WATEX (West Africa Telecom Exchange)</strong> résout ce problème en opérant comme une véritable centrale d'achat B2B : nous sourçons des équipements d'entreprise reconditionnés Grade A testés en laboratoire et du matériel neuf de premier rang (Cisco, MikroTik, Ubiquiti, Signal Fire), disponibles immédiatement à Dakar ou acheminés en 5 à 7 jours par fret aérien express.</p>
+
+      <div class="info-panel">
+        <strong>Nos 3 piliers de confiance :</strong>
+        <ul style="padding-left:18px; margin-top:8px;">
+          <li><strong>Conformité légale & fiscale :</strong> Facturation Proforma et définitive aux normes (NINEA, TVA).</li>
+          <li><strong>Fiabilité technique :</strong> Tous les équipements reconditionnés sont testés sur banc d'essai et garantis 6 mois.</li>
+          <li><strong>Expertise Ingénieur :</strong> Nos équipes techniques vous conseillent sur le dimensionnement de vos liaisons (Failover, PoE, SFP 10G).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div>
+      <div class="hero-mark">
+        <h3 style="color:var(--navy); margin-bottom:12px;">Contactez la Direction</h3>
+        <p style="font-size:14px; color:var(--muted);">Dakar, Sénégal — Hub Régional Afrique de l'Ouest</p>
+        <hr style="border:none; border-top:1px solid #e2e8f0; margin:16px 0;">
+        <ul style="list-style:none; padding:0; margin:0; font-size:14px; line-height:2;">
+          <li>📍 <strong>Siège :</strong> Dakar, Sénégal</li>
+          <li>✉️ <strong>Email B2B :</strong> contact@watex.sn</li>
+          {% if whatsapp_number %}
+          <li>💬 <strong>WhatsApp Pro :</strong> +{{ whatsapp_number }}</li>
+          {% endif %}
+        </ul>
+        <a href="{{ url_for('quote') }}" class="btn primary full" style="margin-top:20px;">Ouvrir un compte Pro</a>
+      </div>
+    </div>
+  </div>
+</section>
 {% endblock %}

@@ -1,113 +1,102 @@
 {% extends "base.html" %}
-{% block title %}WATEX — Matériel Réseaux & Télécoms B2B{% endblock %}
+{% block title %}WATEX — La Centrale B2B Réseau & Télécom au Sénégal{% endblock %}
+
 {% block content %}
+<!-- HERO SECTION -->
 <section class="hero">
   <div class="container hero-grid">
     <div class="hero-copy">
-      <span class="eyebrow">WEST AFRICA TELECOM EXCHANGE</span>
-      <h1>Connecter les projets télécoms aux bons équipements.</h1>
-      <p>Plateforme B2B dédiée à l'approvisionnement en matériel réseaux, fibre optique, routage, Wi-Fi et téléphonie IP pour opérateurs, intégrateurs et entreprises.</p>
+      <span class="eyebrow">CENTRALE D'ACHAT B2B AFRIQUE DE L'OUEST</span>
+      <h1>L'infrastructure réseau professionnelle, sans délai ni surcoût.</h1>
+      <p>Approvisionnement certifié en switchs Cisco PoE, routeurs MikroTik, soudeuses fibre optique et serveurs rack. Disponible en Stock Dakar (24h) ou commande Express Europe (5-7j).</p>
+      
       <div class="hero-actions">
-        <a class="btn primary" href="{{ url_for('quote') }}">Demander un devis</a>
-        <a class="btn secondary" href="{{ url_for('catalogue') }}">Explorer le catalogue</a>
+        <a href="{{ url_for('catalogue') }}" class="btn primary">Consulter le Catalogue Pro</a>
+        <a href="{{ url_for('quote') }}" class="btn secondary">Demander une Facture Proforma</a>
       </div>
+
       <div class="trust-line">
-        <span>Réseaux & IP</span>
-        <span>Fibre optique FTTH</span>
-        <span>Cotations B2B rapides</span>
+        <span>Facturation normalisée TVA / NINEA</span>
+        <span>Reconditionné Grade A garanti 6 mois</span>
+        <span>Livraison Dakar & Sous-région</span>
       </div>
     </div>
+
     <div class="hero-mark">
-      <img src="{{ url_for('static', filename='img/watex-logo.jpeg') }}" alt="Identité visuelle WATEX">
+      <img src="{{ url_for('static', filename='img/cisco-2960x.jpg') }}" alt="Équipement Réseau WATEX">
     </div>
   </div>
 </section>
 
+<!-- CATÉGORIES -->
 <section class="section">
   <div class="container">
     <div class="section-heading">
       <div>
-        <span class="eyebrow">NOS UNIVERS</span>
-        <h2>Équipements et solutions par domaine</h2>
+        <span class="eyebrow">NOS DOMAINES D'EXPERTISE</span>
+        <h2>Équipements pour FAI, Intégrateurs & DSI</h2>
       </div>
-      <a class="text-link" href="{{ url_for('catalogue') }}">Voir tout le catalogue →</a>
+      <a href="{{ url_for('catalogue') }}" class="text-link">Tout le catalogue &rarr;</a>
     </div>
+
     <div class="category-grid">
-      <a class="category-card" href="{{ url_for('catalogue', categorie='Fibre optique & FTTH') }}">
-        <span class="cat-icon">⌁</span>
-        <h3>Fibre optique & FTTH</h3>
-        <p>Câbles monomodes, soudeuses, réflectomètres, modules SFP+ et coffrets optiques.</p>
+      {% for cat in categories %}
+      <a href="{{ url_for('catalogue', category=cat.name) }}" class="category-card">
+        <div class="cat-icon">{{ cat.icon }}</div>
+        <h3>{{ cat.name }}</h3>
+        <p>{{ cat.desc }}</p>
       </a>
-      <a class="category-card" href="{{ url_for('catalogue', categorie='Routage & switching') }}">
-        <span class="cat-icon">⌘</span>
-        <h3>Routage & switching</h3>
-        <p>Routeurs cœur et périphérie, switches PoE+ administrables et liaisons 10G/25G.</p>
-      </a>
-      <a class="category-card" href="{{ url_for('catalogue', categorie='Wi-Fi & radio') }}">
-        <span class="cat-icon">◉</span>
-        <h3>Wi-Fi & radio</h3>
-        <p>Bornes d'accès Wi-Fi 6 / Wi-Fi 7 haute densité et équipements sans fil professionnels.</p>
-      </a>
-      <a class="category-card" href="{{ url_for('catalogue', categorie='Serveurs & VoIP') }}">
-        <span class="cat-icon">▤</span>
-        <h3>Serveurs & VoIP</h3>
-        <p>Serveurs rack, téléphones IP Gigabit, vidéosurveillance PoE et baies 19".</p>
-      </a>
+      {% endfor %}
     </div>
   </div>
 </section>
 
+<!-- PRODUITS EN VEDETTE -->
 <section class="section soft">
   <div class="container">
     <div class="section-heading">
       <div>
-        <span class="eyebrow">SÉLECTION</span>
-        <h2>Équipements clés du catalogue</h2>
+        <span class="eyebrow">DISPONIBILITÉS IMMÉDIATES</span>
+        <h2>Équipements les plus demandés à Dakar</h2>
       </div>
-      <a class="text-link" href="{{ url_for('catalogue') }}">Tout consulter →</a>
+      <a href="{{ url_for('quote') }}" class="btn primary">Chiffrer un projet</a>
     </div>
+
     <div class="product-grid">
-      {% for p in products %}
+      {% for p in featured %}
       <article class="product-card">
         <div class="product-thumb">
-          <img src="{{ url_for('static', filename='img/' + (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}" loading="lazy">
+          <img src="{{ url_for('static', filename='img/' ~ (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}">
         </div>
         <span class="product-category">{{ p.category }}</span>
         <h3>{{ p.name }}</h3>
         <p>{{ p.description }}</p>
+
         <div class="card-footer">
           <span class="brand-tag">{{ p.brand }}</span>
-          <a class="card-link" href="{{ url_for('quote', produit=p.name) }}">Demander un devis →</a>
+          {% if p.badge and p.badge in badge_catalog %}
+            <span class="{{ badge_catalog[p.badge].css }}">{{ badge_catalog[p.badge].label }}</span>
+          {% endif %}
+          <a href="{{ url_for('quote', product=p.name) }}" class="card-link" style="color:var(--blue);font-weight:bold;">Cotation &rarr;</a>
         </div>
       </article>
       {% endfor %}
     </div>
+
     <div class="center-action">
-      <a class="btn primary" href="{{ url_for('quote') }}">Parler de mon besoin</a>
+      <a href="{{ url_for('catalogue') }}" class="btn secondary">Voir les 15+ références en catalogue</a>
     </div>
   </div>
 </section>
 
+<!-- BANDEAU CTA B2B -->
 <section class="cta-band">
   <div class="container cta-inner">
     <div>
-      <span class="eyebrow light">UN BESOIN SPÉCIFIQUE ?</span>
-      <h2>Décrivez votre projet. Nous préparons votre demande de cotation.</h2>
+      <span class="eyebrow light">RÉPONSE EN 2 HEURES OUVRÉES</span>
+      <h2>Besoin d'un chiffrage sur mesure pour un appel d'offres ou un chantier ?</h2>
     </div>
-    <a class="btn white" href="{{ url_for('quote') }}">Obtenir une cotation</a>
+    <a href="{{ url_for('quote') }}" class="btn white">Demander une Cotation Immédiate</a>
   </div>
 </section>
-
-<script>
-  document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll(".product-thumb img").forEach(function (img) {
-      img.addEventListener("error", function () {
-        if (!img.dataset.fallbackApplied) {
-          img.dataset.fallbackApplied = "1";
-          img.src = "/static/img/mikrotik-rb5009.jpg";
-        }
-      });
-    });
-  });
-</script>
 {% endblock %}

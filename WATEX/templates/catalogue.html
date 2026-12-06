@@ -1,12 +1,79 @@
 {% extends "base.html" %}
-{% block title %}Catalogue — WATEX{% endblock %}
+{% block title %}Catalogue Matériel Réseau & Fibre — WATEX{% endblock %}
+
 {% block content %}
-<section class="page-hero"><div class="container"><span class="eyebrow">OFFRE ÉQUIPEMENTS</span><h1>Catalogue WATEX</h1><p>Parcourez les catégories et envoyez-nous votre besoin pour obtenir une cotation.</p></div></section>
-<section class="section"><div class="container">
-<form class="filter" method="get"><label for="categorie">Filtrer par catégorie</label><select id="categorie" name="categorie"><option value="">Toutes les catégories</option>{% for c in categories %}<option value="{{ c.category }}" {% if selected == c.category %}selected{% endif %}>{{ c.category }}</option>{% endfor %}</select><button class="btn primary" type="submit">Filtrer</button></form>
-<div class="product-grid">
-{% for p in products %}<article class="product-card"><div class="product-thumb"><img src="{{ url_for('static', filename='img/' + (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}" loading="lazy"></div><span class="product-category">{{ p.category }}</span><h3>{{ p.name }}</h3><p>{{ p.description }}</p><div class="card-footer"><span class="brand-tag">{{ p.brand }}</span><a class="card-link" href="{{ url_for('quote', produit=p.name) }}">Demander une cotation →</a></div></article>{% else %}<p>Aucun produit dans cette catégorie pour le moment.</p>{% endfor %}
-</div>
-<p class="disclaimer">Les produits affichés sont des exemples de catalogue. Disponibilité, prix et délais à confirmer sur devis.</p>
-</div></section>
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">DISPONIBILITÉS & COMMANDES B2B</span>
+    <h1>Catalogue d'équipements Télécom & Réseau</h1>
+    <p>Sélectionnez vos équipements professionnels certifiés. Toutes nos références sont disponibles sur facture proforma.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <!-- FILTRES DE RECHERCHE -->
+    <form method="get" action="{{ url_for('catalogue') }}" class="filter" style="margin-bottom:30px;">
+      <div>
+        <label for="cat-select" style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Catégorie</label>
+        <select id="cat-select" name="category" onchange="this.form.submit()">
+          <option value="">Toutes les catégories</option>
+          {% for c in categories %}
+            <option value="{{ c.name }}" {% if selected_category == c.name %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label for="badge-select" style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Disponibilité</label>
+        <select id="badge-select" name="badge" onchange="this.form.submit()">
+          <option value="">Toutes disponibilités</option>
+          {% for key, info in badge_catalog.items() %}
+            <option value="{{ key }}" {% if selected_badge == key %}selected{% endif %}>{{ info.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div style="flex:1; min-width:200px;">
+        <label for="search-input" style="font-size:13px;color:var(--muted);display:block;margin-bottom:4px;">Recherche par référence</label>
+        <input type="text" id="search-input" name="q" value="{{ search_query }}" placeholder="Ex: Cisco 2960X, MikroTik CCR, AI-9..." style="padding:10px 12px; border:1px solid #cbd8e5; border-radius:7px; width:100%;">
+      </div>
+
+      <div style="align-self:flex-end;">
+        <button class="btn primary" type="submit">Filtrer</button>
+        <a href="{{ url_for('catalogue') }}" class="btn secondary">Réinitialiser</a>
+      </div>
+    </form>
+
+    <!-- GRILLE PRODUITS -->
+    {% if products %}
+      <div class="product-grid">
+        {% for p in products %}
+        <article class="product-card">
+          <div class="product-thumb">
+            <img src="{{ url_for('static', filename='img/' ~ (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}">
+          </div>
+          <span class="product-category">{{ p.category }}</span>
+          <h3>{{ p.name }}</h3>
+          <p>{{ p.description }}</p>
+
+          <div class="card-footer">
+            <span class="brand-tag">{{ p.brand }}</span>
+            {% if p.badge and p.badge in badge_catalog %}
+              <span class="{{ badge_catalog[p.badge].css }}">{{ badge_catalog[p.badge].label }}</span>
+            {% endif %}
+            <a href="{{ url_for('quote', product=p.name) }}" class="card-link" style="color:var(--blue);font-weight:bold;">Proforma &rarr;</a>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="notice" style="background:#f8fafc; border:1px solid #e2e8f0; text-align:center; padding:40px;">
+        <h3>Aucun équipement ne correspond à cette recherche.</h3>
+        <p>Vous cherchez une référence spécifique introuvable ? Contactez nos ingénieurs pour un sourcing sur mesure.</p>
+        <a href="{{ url_for('quote') }}" class="btn primary" style="margin-top:10px;">Demander un sourcing spécifique</a>
+      </div>
+    {% endif %}
+  </div>
+</section>
 {% endblock %}

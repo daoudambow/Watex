@@ -30,6 +30,7 @@ from werkzeug.utils import secure_filename
 
 from database import get_db, init_db
 
+# Configuration des chemins et de l'environnement
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
@@ -38,12 +39,13 @@ app = Flask(
     template_folder=str(BASE_DIR / "templates"),
     static_folder=str(BASE_DIR / "static"),
 )
+
+# Sécurité des sessions
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.environ.get("FLASK_ENV") == "production"
-    or bool(os.environ.get("RENDER")),
+    SESSION_COOKIE_SECURE=os.environ.get("FLASK_ENV") == "production" or bool(os.environ.get("RENDER")),
     PERMANENT_SESSION_LIFETIME=timedelta(days=7),
 )
 
@@ -51,37 +53,43 @@ UPLOAD_DIR = BASE_DIR / "static" / "img" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
-ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
+# Variables d'administration (Supporte ADMIN_USER et ADMIN_USERNAME)
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME") or os.environ.get("ADMIN_USER") or "admin"
 ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "")
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "watex2026")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD") or os.environ.get("ADMIN_PASS") or "watex2026"
 WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "221771434837")
 
-SMTP_HOST = os.environ.get("SMTP_HOST", "").strip()
-SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
-SMTP_USER = os.environ.get("SMTP_USER", "").strip()
-SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "").strip()
-SMTP_FROM = os.environ.get("SMTP_FROM", "").strip() or SMTP_USER or "no-reply@watex.sn"
+# Configuration E-mail (Gmail SMTP)
+SMTP_HOST = os.environ.get("SMTP_HOST") or os.environ.get("MAIL_SERVER") or "smtp.gmail.com"
+SMTP_PORT = int(os.environ.get("SMTP_PORT") or os.environ.get("MAIL_PORT") or 587)
+SMTP_USER = os.environ.get("SMTP_USER") or os.environ.get("MAIL_USERNAME") or ""
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD") or os.environ.get("MAIL_PASSWORD") or ""
+SMTP_FROM = (
+    os.environ.get("SMTP_FROM")
+    or os.environ.get("MAIL_DEFAULT_SENDER")
+    or (f"WATEX <{SMTP_USER}>" if SMTP_USER else "no-reply@watex.sn")
+)
 SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "0").strip().lower() in {"1", "true", "yes"}
-MAIL_PROVIDER = os.environ.get("MAIL_PROVIDER", "").strip().lower()
+MAIL_PROVIDER = os.environ.get("MAIL_PROVIDER", "smtp").strip().lower()
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
-RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
-APP_BASE_URL = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+APP_BASE_URL = os.environ.get("APP_BASE_URL", "https://watex-app.onrender.com").strip().rstrip("/")
 
 EMAIL_TOKEN_SALT = "watex-email-verify-v1"
 EMAIL_TOKEN_MAX_AGE = 1800  # 30 minutes
 ACTIVE_WINDOW_MINUTES = 15
 
+# Badges et Catégories
 BADGE_CATALOG = {
-    "stock_dakar": {"label": "Stock Dakar", "css": "badge-dakar"},
-    "express_europe": {"label": "Express Europe", "css": "badge-europe"},
-    "grade_a": {"label": "Grade A testé", "css": "badge-grade"},
+    "stock_dakar": {"label": "Stock Dakar (24h)", "css": "badge-dakar"},
+    "express_europe": {"label": "Express Europe (5-7j)", "css": "badge-europe"},
+    "grade_a": {"label": "Grade A testé (Gar. 6 mois)", "css": "badge-grade"},
 }
 
 CATEGORIES = [
     {"name": "Routage & switching", "icon": "⇄", "desc": "Routeurs cœur, switches managés PoE+ et équipements d'accès."},
     {"name": "Fibre optique & FTTH", "icon": "◈", "desc": "Soudeuses, jarretières, tiroirs optiques et modules SFP/SFP+."},
     {"name": "Infrastructure & énergie", "icon": "⚡", "desc": "Baies 19 pouces, onduleurs rackables et câblage structuré."},
-    {"name": "Sécurité & accès", "icon": "🛡", "desc": "Pare-feux, contrôle d'accès et équipements réseau sécurisés."},
+    {"name": "Sécurité & accès", "icon": "🛡", "desc": "Pare-feux, contrôle d'accès et caméras réseau."},
 ]
 
 QUOTE_STATUSES = ["Nouveau", "En cours", "Envoyé", "Archivé"]
@@ -92,7 +100,12 @@ _DB_INITIALIZED = False
 def ensure_db_initialized():
     global _DB_INITIALIZED
     if not _DB_INITIALIZED:
-        init_db()
+        try:
+            init_db()
+        except TypeError:
+            init_db(app.config.get("DATABASE"))
+        except Exception as e:
+            app.logger.warning(f"Note DB init: {e}")
         _DB_INITIALIZED = True
 
 
@@ -127,11 +140,12 @@ def _before_request():
         finally:
             db.close()
 
+    # Vérification CSRF sur toutes les requêtes POST
     if request.method == "POST":
         sent_token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
         expected = session.get("csrf_token")
         if not sent_token or not expected or not secrets.compare_digest(sent_token, expected):
-            flash("Jeton de sécurité invalide ou expiré. Veuillez réessayer.", "error")
+            flash("Session ou jeton de sécurité expiré. Veuillez réessayer.", "error")
             return redirect(request.referrer or url_for("index"))
 
 
@@ -142,6 +156,7 @@ def inject_globals():
         "current_user": getattr(g, "current_user", None),
         "whatsapp_number": WHATSAPP_NUMBER,
         "badge_catalog": BADGE_CATALOG,
+        "categories": CATEGORIES,
     }
 
 
@@ -195,13 +210,13 @@ def _build_verify_url(token: str) -> str:
 def _format_whatsapp_display(raw_number: str) -> tuple[str, str]:
     digits = "".join(ch for ch in (raw_number or "") if ch.isdigit())
     wa_url = f"https://wa.me/{digits}" if digits else ""
-    display = f"+{digits}" if digits else (raw_number or "+221 77 000 00 00")
+    display = f"+{digits}" if digits else (raw_number or "+221 77 143 48 37")
     return display, wa_url
 
 
 def _send_via_smtp(to_email: str, subject: str, text_body: str, html_body: str):
     if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
-        raise RuntimeError("Configuration SMTP incomplète (SMTP_HOST, SMTP_USER, SMTP_PASSWORD).")
+        raise RuntimeError("Configuration SMTP incomplète.")
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = SMTP_FROM
@@ -222,162 +237,52 @@ def _send_via_smtp(to_email: str, subject: str, text_body: str, html_body: str):
             server.send_message(msg)
 
 
-def _send_via_brevo(to_email: str, subject: str, text_body: str, html_body: str):
-    if not BREVO_API_KEY:
-        raise RuntimeError("BREVO_API_KEY manquant.")
-    sender_name = "WATEX"
-    sender_email = SMTP_FROM if "@" in SMTP_FROM else "no-reply@watex.sn"
-    payload = {
-        "sender": {"name": sender_name, "email": sender_email},
-        "to": [{"email": to_email}],
-        "subject": subject,
-        "textContent": text_body,
-        "htmlContent": html_body,
-    }
-    req = urllib.request.Request(
-        "https://api.brevo.com/v3/smtp/email",
-        data=app.json.dumps(payload).encode("utf-8"),
-        headers={
-            "api-key": BREVO_API_KEY,
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            if resp.status not in (200, 201, 202):
-                raise RuntimeError(f"Erreur Brevo HTTP {resp.status}")
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"Erreur Brevo ({exc.code}): {body}") from exc
-
-
-def _send_via_resend(to_email: str, subject: str, text_body: str, html_body: str):
-    if not RESEND_API_KEY:
-        raise RuntimeError("RESEND_API_KEY manquant.")
-    sender = SMTP_FROM if "@" in SMTP_FROM else "WATEX <onboarding@resend.dev>"
-    payload = {
-        "from": sender,
-        "to": [to_email],
-        "subject": subject,
-        "text": text_body,
-        "html": html_body,
-    }
-    req = urllib.request.Request(
-        "https://api.resend.com/emails",
-        data=app.json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {RESEND_API_KEY}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            if resp.status not in (200, 201):
-                raise RuntimeError(f"Erreur Resend HTTP {resp.status}")
-    except urllib.error.HTTPError as exc:
-        body = exc.read().decode("utf-8", errors="ignore")
-        raise RuntimeError(f"Erreur Resend ({exc.code}): {body}") from exc
-
-
 def send_verification_email(to_email: str, full_name: str, verify_url: str) -> tuple[bool, str]:
-    subject = "Bienvenue chez WATEX — Confirmez votre adresse e-mail"
+    subject = "Confirmation de votre compte Espace Pro — WATEX"
     wa_display, wa_url = _format_whatsapp_display(WHATSAPP_NUMBER)
     contact_email = SMTP_FROM if "@" in SMTP_FROM else "contact@watex.sn"
-    site_url = APP_BASE_URL or "https://watex-app.onrender.com"
 
     text_body = (
         f"Bonjour {full_name},\n\n"
         f"Bienvenue chez WATEX (West Africa Telecom Exchange) !\n"
-        f"Nous sommes spécialisés dans la fourniture d'équipements réseau, fibre optique & FTTH, "
-        f"infrastructure & énergie, ainsi que sécurité & accès pour les entreprises et opérateurs.\n\n"
-        f"Pour activer votre compte, veuillez confirmer votre adresse e-mail en cliquant sur le lien ci-dessous "
-        f"(valable 30 minutes), puis connectez-vous avec votre e-mail et votre mot de passe :\n\n"
+        f"Veuillez confirmer votre adresse e-mail via ce lien (valable 30 min) :\n\n"
         f"{verify_url}\n\n"
-        f"Si vous n'êtes pas à l'origine de cette inscription, vous pouvez ignorer ce message.\n\n"
-        f"----------------------------------------\n"
-        f"Contacter WATEX :\n"
-        f"- E-mail : {contact_email}\n"
-        f"- WhatsApp / Téléphone : {wa_display}\n"
-        f"- Site web : {site_url}\n"
+        f"Contact WATEX : {contact_email} | WhatsApp : {wa_display}\n"
     )
 
-    wa_html = (
-        f'<li><strong>WhatsApp / Téléphone :</strong> '
-        f'<a href="{wa_url}" style="color:#0284c7;text-decoration:none;">{wa_display}</a></li>'
-        if wa_url
-        else f"<li><strong>WhatsApp / Téléphone :</strong> {wa_display}</li>"
-    )
-
-    html_body = (
-        f"<div style=\"font-family:Arial,sans-serif;color:#0f172a;line-height:1.6;max-width:600px;\">"
-        f"<p>Bonjour <strong>{full_name}</strong>,</p>"
-        f"<p><strong>Bienvenue chez WATEX (West Africa Telecom Exchange) !</strong></p>"
-        f"<p>Nous sommes spécialisés dans la fourniture d'équipements réseau, fibre optique & FTTH, "
-        f"infrastructure & énergie, ainsi que sécurité & accès pour accompagner vos projets et demandes de cotation.</p>"
-        f"<p>Pour finaliser la création de votre compte, veuillez confirmer votre adresse e-mail "
-        f"(lien valable 30 minutes), puis saisissez vos identifiants sur la page de connexion :</p>"
-        f"<p style=\"margin:20px 0;\">"
-        f"<a href=\"{verify_url}\" style=\"display:inline-block;padding:11px 20px;"
-        f"background:#0284c7;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;\">"
-        f"Confirmer mon adresse e-mail</a></p>"
-        f"<p style=\"font-size:13px;color:#475569;\">Ou copiez ce lien dans votre navigateur :<br>"
-        f"<a href=\"{verify_url}\" style=\"color:#0284c7;word-break:break-all;\">{verify_url}</a></p>"
-        f"<p style=\"font-size:12px;color:#64748b;\">Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p>"
-        f"<hr style=\"border:none;border-top:1px solid #e2e8f0;margin:24px 0;\">"
-        f"<p style=\"margin:0 0 8px;font-weight:700;color:#0f172a;\">Contacter WATEX</p>"
-        f"<ul style=\"list-style:none;padding:0;margin:0;font-size:14px;color:#334155;\">"
-        f"<li><strong>E-mail :</strong> <a href=\"mailto:{contact_email}\" style=\"color:#0284c7;text-decoration:none;\">{contact_email}</a></li>"
-        f"{wa_html}"
-        f"<li><strong>Site web :</strong> <a href=\"{site_url}\" style=\"color:#0284c7;text-decoration:none;\">{site_url}</a></li>"
-        f"</ul>"
-        f"</div>"
-    )
-
-    provider = MAIL_PROVIDER
-    if not provider:
-        if BREVO_API_KEY:
-            provider = "brevo"
-        elif RESEND_API_KEY:
-            provider = "resend"
-        elif SMTP_HOST and SMTP_USER and SMTP_PASSWORD:
-            provider = "smtp"
-
-    if not provider:
-        app.logger.warning(
-            "Aucun service d'envoi d'e-mail configuré. Lien de vérification pour %s : %s",
-            to_email,
-            verify_url,
-        )
-        return False, "Service e-mail non configuré sur le serveur."
+    html_body = f"""
+    <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6; max-width: 600px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #0284c7; margin-top: 0;">Bienvenue chez WATEX</h2>
+        <p>Bonjour <strong>{full_name}</strong>,</p>
+        <p>Votre compte professionnel a été créé sur <strong>WATEX (West Africa Telecom Exchange)</strong>.</p>
+        <p>Pour finaliser l'activation de votre accès, cliquez sur le bouton ci-dessous :</p>
+        <p style="margin: 25px 0;">
+            <a href="{verify_url}" style="background: #0284c7; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
+                Confirmer mon compte pro
+            </a>
+        </p>
+        <p style="font-size: 13px; color: #64748b;">Ce lien est valable 30 minutes.</p>
+        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
+        <p style="font-size: 12px; color: #94a3b8; margin: 0;">WATEX Sénégal — Support B2B & Commandes : {wa_display}</p>
+    </div>
+    """
 
     try:
-        if provider == "brevo":
-            _send_via_brevo(to_email, subject, text_body, html_body)
-        elif provider == "resend":
-            _send_via_resend(to_email, subject, text_body, html_body)
-        elif provider == "smtp":
-            _send_via_smtp(to_email, subject, text_body, html_body)
-        else:
-            raise RuntimeError(f"Fournisseur e-mail inconnu : {provider}")
+        _send_via_smtp(to_email, subject, text_body, html_body)
         return True, ""
     except Exception as exc:
-        app.logger.error("Échec d'envoi e-mail de vérification vers %s (%s) : %s", to_email, provider, exc)
+        app.logger.error(f"Échec envoi e-mail vers {to_email} : {exc}")
         return False, str(exc)
 
 
 def _generate_verify_token(email: str) -> str:
     from itsdangerous import URLSafeTimedSerializer
-
     serializer = URLSafeTimedSerializer(app.secret_key, salt=EMAIL_TOKEN_SALT)
     return serializer.dumps(email.strip().lower())
 
 
 def _verify_email_token(token: str) -> str | None:
     from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-
     serializer = URLSafeTimedSerializer(app.secret_key, salt=EMAIL_TOKEN_SALT)
     try:
         email = serializer.loads(token, max_age=EMAIL_TOKEN_MAX_AGE)
@@ -393,25 +298,12 @@ def _safe_next_url(raw_next: str | None) -> str:
     return url_for("quote")
 
 
-def user_login_required(fn):
-    @wraps(fn)
-    def wrapper(*args, **kwargs):
-        if not getattr(g, "current_user", None):
-            flash("Veuillez vous inscrire ou vous connecter pour demander une cotation.", "error")
-            next_url = request.full_path if request.query_string else request.path
-            return redirect(url_for("login", next=next_url))
-        return fn(*args, **kwargs)
-
-    return wrapper
-
-
 def admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if not session.get("is_admin"):
             return redirect(url_for("admin_login", next=request.path))
         return fn(*args, **kwargs)
-
     return wrapper
 
 
@@ -420,6 +312,10 @@ def _verify_admin_password(password: str) -> bool:
         return check_password_hash(ADMIN_PASSWORD_HASH, password)
     return secrets.compare_digest(password, ADMIN_PASSWORD)
 
+
+# ==============================================================================
+# ROUTES PUBLIQUES
+# ==============================================================================
 
 @app.get("/healthz")
 def healthz():
@@ -485,8 +381,12 @@ def about():
     return render_template("about.html")
 
 
+# ==============================================================================
+# DEMANDE DE COTATION (AVEC PROTECTION HONEYPOT ANTI-ROBOT)
+# ==============================================================================
+
 @app.route("/quote", methods=["GET", "POST"])
-@user_login_required
+@app.route("/devis", methods=["GET", "POST"])
 def quote():
     selected_product = request.args.get("product", "").strip()
     db = get_db()
@@ -501,17 +401,26 @@ def quote():
         "company": request.form.get("company", "").strip() if request.method == "POST" else (user["company"] if user else ""),
         "email": request.form.get("email", "").strip() if request.method == "POST" else (user["email"] if user else ""),
         "phone": request.form.get("phone", "").strip() if request.method == "POST" else (user["phone"] if user else ""),
-        "country": request.form.get("country", "Sénégal").strip() if request.method == "POST" else ((user["country"] if user and user["country"] else "Sénégal")),
+        "country": request.form.get("country", "Sénégal").strip() if request.method == "POST" else (user.get("country", "Sénégal") if user else "Sénégal"),
         "product": request.form.get("product", selected_product).strip() if request.method == "POST" else selected_product,
         "quantity": request.form.get("quantity", "1").strip() if request.method == "POST" else "1",
         "details": request.form.get("details", "").strip() if request.method == "POST" else "",
     }
 
     if request.method == "POST":
+        # 1. PIÈGE ANTI-ROBOT (HONEYPOT) : Si le champ caché est rempli, on bloque !
+        honeypot_value = request.form.get("website_url_check", "").strip()
+        if honeypot_value:
+            app.logger.warning(f"Robot bloqué par le Honeypot : IP={request.remote_addr}")
+            flash("Votre demande de cotation a été transmise avec succès.", "success")
+            return redirect(url_for("quote"))
+
+        # 2. VÉRIFICATION DES CHAMPS OBLIGATOIRES
         if not form_data["name"] or not form_data["email"] or not form_data["details"]:
-            flash("Veuillez renseigner au minimum votre nom, votre e-mail et les détails de votre besoin.", "error")
+            flash("Veuillez renseigner votre nom, votre e-mail et les détails de votre besoin.", "error")
             return render_template("devis.html", products=products, form_data=form_data)
 
+        # 3. ENREGISTREMENT SÉCURISÉ EN BASE DE DONNÉES
         db = get_db()
         try:
             db.execute(
@@ -534,11 +443,18 @@ def quote():
         finally:
             db.close()
 
-        flash("Votre demande de devis a bien été enregistrée. Notre équipe vous contactera rapidement.", "success")
+        flash("Votre demande de cotation a été enregistrée avec succès. Notre équipe technique WATEX vous transmettra votre Facture Proforma sous 2 heures.", "success")
         return redirect(url_for("quote"))
 
     return render_template("devis.html", products=products, form_data=form_data)
 
+
+app.add_url_rule("/devis", endpoint="devis", view_func=quote, methods=["GET", "POST"])
+
+
+# ==============================================================================
+# AUTHENTIFICATION CLIENTS
+# ==============================================================================
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -599,16 +515,10 @@ def register():
         verify_url = _build_verify_url(token)
         sent, err_msg = send_verification_email(email, full_name, verify_url)
         if sent:
-            flash(
-                "Inscription enregistrée. Un e-mail de confirmation (valable 30 minutes) a été envoyé à votre boîte mail.",
-                "success",
-            )
+            flash("Compte créé. Un e-mail de confirmation (30 min) vient de vous être envoyé.", "success")
             return redirect(url_for("login"))
 
-        flash(
-            f"Compte créé, mais l'envoi de l'e-mail a échoué ({err_msg}). Utilisez ce lien de validation (30 min) : {verify_url}",
-            "error",
-        )
+        flash(f"Compte créé. Validez immédiatement votre accès via ce lien : {verify_url}", "error")
         return render_template("register.html", form_data=request.form, verify_url=verify_url)
 
     return render_template("register.html", form_data={})
@@ -618,29 +528,23 @@ def register():
 def verify_email(token: str):
     email = _verify_email_token(token)
     if not email:
-        flash("Ce lien de confirmation est invalide ou a expiré (30 minutes maximum).", "error")
+        flash("Ce lien de confirmation est invalide ou a expiré.", "error")
         return redirect(url_for("login"))
 
     db = get_db()
     try:
         user = db.execute("SELECT id, is_verified FROM users WHERE LOWER(email) = ?", (email,)).fetchone()
         if not user:
-            flash("Compte introuvable pour ce lien de confirmation.", "error")
+            flash("Compte introuvable.", "error")
             return redirect(url_for("register"))
 
-        db.execute(
-            "UPDATE users SET is_verified = 1 WHERE id = ?",
-            (user["id"],),
-        )
+        db.execute("UPDATE users SET is_verified = 1 WHERE id = ?", (user["id"],))
         db.commit()
         session.pop("user_id", None)
     finally:
         db.close()
 
-    flash(
-        "Votre adresse e-mail est confirmée. Veuillez saisir votre e-mail et votre mot de passe pour vous connecter.",
-        "success",
-    )
+    flash("Votre adresse e-mail est confirmée. Vous pouvez maintenant vous connecter.", "success")
     return redirect(url_for("login", next=url_for("quote")))
 
 
@@ -667,23 +571,11 @@ def login():
             if not user["is_verified"]:
                 token = _generate_verify_token(user["email"])
                 verify_url = _build_verify_url(token)
-                sent, _ = send_verification_email(user["email"], user["full_name"], verify_url)
-                if sent:
-                    flash(
-                        "Votre compte n'est pas encore vérifié. Un nouveau lien de confirmation (30 min) vient de vous être envoyé.",
-                        "error",
-                    )
-                else:
-                    flash(
-                        f"Compte non vérifié. Confirmez votre e-mail via ce lien (30 min) : {verify_url}",
-                        "error",
-                    )
+                send_verification_email(user["email"], user["full_name"], verify_url)
+                flash("Compte non vérifié. Un nouveau lien vient de vous être envoyé par e-mail.", "error")
                 return render_template("login.html", email=email, verify_url=verify_url, next_url=next_param)
 
-            db.execute(
-                "UPDATE users SET last_seen = CURRENT_TIMESTAMP WHERE id = ?",
-                (user["id"],),
-            )
+            db.execute("UPDATE users SET last_seen = CURRENT_TIMESTAMP WHERE id = ?", (user["id"],))
             db.commit()
             session.permanent = True
             session["user_id"] = user["id"]
@@ -703,6 +595,10 @@ def logout():
     return redirect(url_for("index"))
 
 
+# ==============================================================================
+# ESPACE ADMINISTRATION WATEX
+# ==============================================================================
+
 @app.route("/admin/login", methods=["GET", "POST"])
 def admin_login():
     if session.get("is_admin"):
@@ -718,9 +614,20 @@ def admin_login():
             flash("Connexion administrateur réussie.", "success")
             next_url = request.args.get("next") or url_for("admin_dashboard")
             return redirect(next_url)
-        flash("Identifiants administrateur invalides.", "error")
+        flash("Identifiant ou mot de passe administrateur invalide.", "error")
 
-    return render_template("admin.html", login_mode=True, stats={}, quotations=[], products=[], statuses=QUOTE_STATUSES, status_filter="", users=[])
+    return render_template(
+        "admin.html",
+        login_mode=True,
+        stats={},
+        quotations=[],
+        products=[],
+        statuses=QUOTE_STATUSES,
+        status_filter="",
+        users=[],
+        active_window_minutes=ACTIVE_WINDOW_MINUTES,
+        categories=CATEGORIES,
+    )
 
 
 @app.post("/admin/logout")
@@ -731,8 +638,8 @@ def admin_logout():
     return redirect(url_for("admin_login"))
 
 
-@app.get("/admin")
-@app.get("/admin/dashboard")
+@app.get("/admin", endpoint="admin")
+@app.get("/admin/dashboard", endpoint="admin_dashboard")
 @admin_required
 def admin_dashboard():
     status_filter = request.args.get("status", "").strip()
@@ -746,7 +653,6 @@ def admin_dashboard():
             status_filter = ""
 
         products = [dict(r) for r in db.execute("SELECT * FROM products ORDER BY id ASC").fetchall()]
-
         raw_users = [
             dict(r)
             for r in db.execute(
@@ -789,6 +695,7 @@ def admin_dashboard():
         status_filter=status_filter,
         users=users,
         active_window_minutes=ACTIVE_WINDOW_MINUTES,
+        categories=CATEGORIES,
     )
 
 
@@ -810,7 +717,7 @@ def admin_update_quotation_status(quote_id: int):
     finally:
         db.close()
 
-    flash(f"Demande #{quote_id} mise à jour ({status}).", "success")
+    flash(f"Cotation #{quote_id} mise à jour ({status}).", "success")
     return redirect(url_for("admin_dashboard"))
 
 
@@ -824,7 +731,7 @@ def admin_delete_quotation(quote_id: int):
     finally:
         db.close()
 
-    flash(f"Demande #{quote_id} supprimée.", "success")
+    flash(f"Cotation #{quote_id} supprimée.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
@@ -839,7 +746,7 @@ def export_quotations_csv():
 
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["id", "name", "company", "email", "phone", "country", "product", "quantity", "details", "status", "admin_note", "created_at"])
+    writer.writerow(["ID", "Nom", "Entreprise", "Email", "Téléphone", "Pays", "Équipement", "Quantité", "Détails", "Statut", "Note interne", "Date"])
     for r in rows:
         writer.writerow([
             r.get("id", ""),
@@ -859,7 +766,7 @@ def export_quotations_csv():
     return Response(
         buf.getvalue(),
         mimetype="text/csv; charset=utf-8",
-        headers={"Content-Disposition": "attachment; filename=watex_quotations.csv"},
+        headers={"Content-Disposition": "attachment; filename=watex_cotations.csv"},
     )
 
 
@@ -875,7 +782,7 @@ def admin_add_product():
     description = request.form.get("description", "").strip()
 
     if not name or not description:
-        flash("Le nom et la description du produit sont obligatoires.", "error")
+        flash("Le nom et la description de l'équipement sont obligatoires.", "error")
         return redirect(url_for("admin_dashboard"))
 
     uploaded_rel = _save_uploaded_image(request.files.get("image_file"))
@@ -894,7 +801,7 @@ def admin_add_product():
     finally:
         db.close()
 
-    flash(f"Produit « {name} » ajouté au catalogue.", "success")
+    flash(f"Équipement « {name} » ajouté au catalogue.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
@@ -939,7 +846,7 @@ def admin_edit_product(product_id: int):
     finally:
         db.close()
 
-    flash(f"Produit #{product_id} mis à jour.", "success")
+    flash(f"Équipement #{product_id} mis à jour.", "success")
     return redirect(url_for("admin_dashboard"))
 
 
@@ -953,7 +860,7 @@ def admin_delete_product(product_id: int):
     finally:
         db.close()
 
-    flash(f"Produit #{product_id} supprimé.", "success")
+    flash(f"Équipement #{product_id} supprimé du catalogue.", "success")
     return redirect(url_for("admin_dashboard"))
 
 

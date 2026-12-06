@@ -18,23 +18,21 @@
 
       <nav aria-label="Navigation principale">
         <a href="{{ url_for('index') }}">Accueil</a>
-        <a href="{{ url_for('catalogue') }}">Catalogue</a>
+        <a href="{{ url_for('catalogue') }}">Catalogue Pro</a>
         <a href="{{ url_for('about') }}">À propos</a>
-        <a href="{{ url_for('quote') }}">Demander un devis</a>
+        <a href="{{ url_for('quote') }}" class="nav-cta">Demander un devis</a>
 
         {% if session.get("is_admin") %}
-          <a href="{{ url_for('admin_dashboard') }}" class="nav-admin">Tableau de bord Admin</a>
-        {% elif not request.path.startswith('/admin') %}
-          {% if current_user %}
-            <span class="nav-user">{{ current_user.full_name }}</span>
-            <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin:0;">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="btn secondary">Déconnexion</button>
-            </form>
-          {% else %}
-            <a href="{{ url_for('login') }}" class="nav-cta">Connexion</a>
-            <a href="{{ url_for('register') }}" class="nav-cta">S'inscrire</a>
-          {% endif %}
+          <a href="{{ url_for('admin_dashboard') }}" class="nav-admin">Espace Admin</a>
+        {% elif current_user %}
+          <span class="nav-user">{{ current_user.full_name }}</span>
+          <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn secondary" style="padding:4px 8px; font-size:13px;">Déconnexion</button>
+          </form>
+        {% else %}
+          <a href="{{ url_for('login') }}">Connexion</a>
+          <a href="{{ url_for('register') }}" style="color:var(--blue); font-weight:700;">S'inscrire</a>
         {% endif %}
       </nav>
     </div>
@@ -60,18 +58,28 @@
     <div class="container footer-inner">
       <div>
         <strong>WATEX</strong>
-        <p>West Africa Telecom Exchange — Équipements réseau, fibre optique & FTTH, infrastructure & énergie, sécurité & accès.</p>
+        <p>West Africa Telecom Exchange — Centrale d'approvisionnement B2B en matériel Réseau, Fibre Optique & Télécom certifié.</p>
       </div>
-      <div style="display:flex;gap:18px;flex-wrap:wrap;">
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
         <a href="{{ url_for('index') }}">Accueil</a>
         <a href="{{ url_for('catalogue') }}">Catalogue</a>
-        <a href="{{ url_for('quote') }}">Demander un devis</a>
+        <a href="{{ url_for('about') }}">À propos</a>
+        <a href="{{ url_for('quote') }}">Demande Proforma</a>
         {% if whatsapp_number %}
-          <a href="https://wa.me/{{ whatsapp_number|replace('+', '')|replace(' ', '') }}" target="_blank" rel="noopener">WhatsApp</a>
+          <a href="https://wa.me/{{ whatsapp_number|replace('+', '')|replace(' ', '') }}" target="_blank" rel="noopener" style="color:#25D366;font-weight:bold;">💬 WhatsApp Pro</a>
         {% endif %}
       </div>
     </div>
   </footer>
+
+  <!-- BOUTON FLOTTANT WHATSAPP PERMANENT -->
+  {% if whatsapp_number %}
+  <a href="https://wa.me/{{ whatsapp_number|replace('+', '')|replace(' ', '') }}?text=Bonjour%20WATEX,%20je%20souhaite%20une%20cotation%20urgente%20pour%20du%20matériel%20réseau." 
+     target="_blank" 
+     style="position:fixed; bottom:20px; right:20px; background:#25D366; color:white; padding:12px 18px; border-radius:50px; font-weight:bold; text-decoration:none; box-shadow:0 4px 15px rgba(0,0,0,0.25); z-index:9999; display:flex; align-items:center; gap:8px; font-size:14px;">
+    <span>💬</span> Devis Express WhatsApp
+  </a>
+  {% endif %}
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   {% block extra_scripts %}{% endblock %}

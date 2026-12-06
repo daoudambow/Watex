@@ -8,8 +8,9 @@
       <div class="col-md-6 col-lg-4">
         <div class="card shadow-sm border-0">
           <div class="card-body p-4">
-            <h1 class="h3 mb-3">Administration WATEX</h1>
-            <p class="text-muted">Connectez-vous pour gérer le catalogue et les demandes de devis.</p>
+            <h1 class="h3 mb-3 text-center">Administration WATEX</h1>
+            <p class="text-muted text-center small mb-4">Accès réservé à la direction des opérations.</p>
+
             {% with messages = get_flashed_messages(with_categories=true) %}
               {% for category, message in messages %}
                 <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
@@ -17,17 +18,18 @@
                 </div>
               {% endfor %}
             {% endwith %}
+
             <form method="post" action="{{ url_for('admin_login') }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <div class="mb-3">
-                <label class="form-label" for="username">Nom d'utilisateur</label>
-                <input class="form-control" id="username" name="username" autocomplete="username" required>
+                <label class="form-label" for="username">Identifiant</label>
+                <input class="form-control" id="username" name="username" autocomplete="username" required placeholder="admin">
               </div>
               <div class="mb-3">
                 <label class="form-label" for="password">Mot de passe</label>
                 <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required>
               </div>
-              <button class="btn btn-primary w-100" type="submit">Se connecter</button>
+              <button class="btn btn-primary w-100 py-2" type="submit">Se connecter</button>
             </form>
           </div>
         </div>
@@ -36,13 +38,16 @@
   {% else %}
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
       <div>
-        <h1 class="h2 mb-1">Tableau de bord</h1>
-        <p class="text-muted mb-0">Gestion du catalogue, des demandes de devis et des utilisateurs WATEX.</p>
+        <h1 class="h2 mb-1">Tableau de bord WATEX</h1>
+        <p class="text-muted mb-0">Gestion du catalogue, cotations B2B et suivi des comptes clients.</p>
       </div>
-      <form method="post" action="{{ url_for('admin_logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn btn-outline-secondary" type="submit">Déconnexion</button>
-      </form>
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('index') }}" target="_blank" class="btn btn-outline-primary">Voir le site client</a>
+        <form method="post" action="{{ url_for('admin_logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline-danger" type="submit">Déconnexion</button>
+        </form>
+      </div>
     </div>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
@@ -53,90 +58,81 @@
       {% endfor %}
     {% endwith %}
 
+    <!-- STATS RAPIDES -->
     <div class="row g-3 mb-5">
-      <div class="col-6 col-lg-2"><div class="card h-100"><div class="card-body"><div class="text-muted small">Demandes totales</div><div class="display-6">{{ stats.total }}</div></div></div></div>
-      <div class="col-6 col-lg-2"><div class="card h-100"><div class="card-body"><div class="text-muted small">Nouvelles</div><div class="display-6">{{ stats.nouveau }}</div></div></div></div>
-      <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">En traitement / envoyées</div><div class="display-6">{{ stats.en_cours + stats.envoye }}</div></div></div></div>
-      <div class="col-6 col-lg-2"><div class="card h-100"><div class="card-body"><div class="text-muted small">Produits</div><div class="display-6">{{ products|length }}</div></div></div></div>
-      <div class="col-12 col-lg-3"><div class="card h-100"><div class="card-body"><div class="text-muted small">Connectés (< {{ active_window_minutes }} min)</div><div class="display-6">{{ stats.online_users }} <span class="fs-6 text-muted">/ {{ stats.total_users }} inscrits</span></div></div></div></div>
+      <div class="col-6 col-lg-2">
+        <div class="card h-100 border-0 shadow-sm">
+          <div class="card-body">
+            <div class="text-muted small">Total Cotations</div>
+            <div class="display-6 fw-bold text-dark">{{ stats.total }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="card h-100 border-0 shadow-sm border-start border-primary border-4">
+          <div class="card-body">
+            <div class="text-muted small">À Traiter</div>
+            <div class="display-6 fw-bold text-primary">{{ stats.nouveau }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card h-100 border-0 shadow-sm">
+          <div class="card-body">
+            <div class="text-muted small">En cours / Envoyés</div>
+            <div class="display-6 fw-bold text-warning">{{ stats.en_cours + stats.envoye }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-2">
+        <div class="card h-100 border-0 shadow-sm">
+          <div class="card-body">
+            <div class="text-muted small">Produits Référencés</div>
+            <div class="display-6 fw-bold text-dark">{{ products|length }}</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-lg-3">
+        <div class="card h-100 border-0 shadow-sm">
+          <div class="card-body">
+            <div class="text-muted small">Clients Actifs (&lt; {{ active_window_minutes }} min)</div>
+            <div class="display-6 fw-bold text-success">{{ stats.online_users }} <span class="fs-6 text-muted">/ {{ stats.total_users }} inscrits</span></div>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <section class="mb-5">
-      <h2 class="h4 mb-3">Utilisateurs inscrits, activité & hash des mots de passe</h2>
-      {% if users %}
-        <div class="table-responsive">
-          <table class="table table-striped table-hover align-middle">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Utilisateur</th>
-                <th>Statut</th>
-                <th>Dernière activité</th>
-                <th>Mot de passe (hash)</th>
-              </tr>
-            </thead>
-            <tbody>
-            {% for u in users %}
-              <tr>
-                <td>{{ u.id }}</td>
-                <td>
-                  <strong>{{ u.full_name }}</strong><br>
-                  <a href="mailto:{{ u.email }}">{{ u.email }}</a>
-                  {% if u.company %}<br><small class="text-muted">{{ u.company }}{% if u.country %} — {{ u.country }}{% endif %}</small>{% endif %}
-                </td>
-                <td>
-                  {% if u.is_online %}
-                    <span class="badge bg-success">Connecté</span>
-                  {% else %}
-                    <span class="badge bg-secondary">Hors ligne</span>
-                  {% endif %}
-                  {% if u.is_verified %}
-                    <span class="badge bg-info text-dark">Vérifié</span>
-                  {% else %}
-                    <span class="badge bg-warning text-dark">Non vérifié</span>
-                  {% endif %}
-                </td>
-                <td><small>{{ u.last_seen or 'Jamais connecté' }}</small></td>
-                <td><code style="font-size:11px;word-break:break-all;">{{ u.password_hash }}</code></td>
-              </tr>
-            {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% else %}
-        <p class="text-muted">Aucun utilisateur inscrit pour le moment.</p>
-      {% endif %}
-    </section>
-
+    <!-- DEMANDES DE COTATION -->
     <section class="mb-5">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h2 class="h4 mb-0">Demandes de devis</h2>
-        <a class="btn btn-outline-primary btn-sm" href="{{ url_for('export_quotations_csv') }}">Exporter en CSV</a>
+        <h2 class="h4 mb-0">Demandes de devis & factures proforma</h2>
+        <a class="btn btn-outline-success btn-sm" href="{{ url_for('export_quotations_csv') }}">📥 Exporter la base en CSV</a>
       </div>
+
       <form class="row g-2 mb-3" method="get" action="{{ url_for('admin_dashboard') }}">
         <div class="col-sm-5 col-md-3">
-          <select class="form-select" name="status">
+          <select class="form-select form-select-sm" name="status">
             <option value="">Tous les statuts</option>
             {% for status in statuses %}
               <option value="{{ status }}" {% if status_filter == status %}selected{% endif %}>{{ status }}</option>
             {% endfor %}
           </select>
         </div>
-        <div class="col-auto"><button class="btn btn-secondary" type="submit">Filtrer</button></div>
-        <div class="col-auto"><a class="btn btn-link" href="{{ url_for('admin_dashboard') }}">Réinitialiser</a></div>
+        <div class="col-auto"><button class="btn btn-secondary btn-sm" type="submit">Filtrer</button></div>
+        <div class="col-auto"><a class="btn btn-link btn-sm text-decoration-none" href="{{ url_for('admin_dashboard') }}">Réinitialiser</a></div>
       </form>
 
       {% if quotations %}
-        <div class="table-responsive">
-          <table class="table table-striped table-hover align-middle">
-            <thead>
+        <div class="table-responsive bg-white rounded shadow-sm p-3">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
               <tr>
                 <th>#</th>
-                <th>Client</th>
-                <th>Demande</th>
-                <th>Date</th>
-                <th>Statut et suivi</th>
-                <th>Action</th>
+                <th>Client & Coordonnées</th>
+                <th>Équipement Demandé</th>
+                <th>Détails & Contraintes</th>
+                <th>Statut / Suivi Interne</th>
+                <th class="text-end">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -144,32 +140,44 @@
               {% set st = (q.status or 'Nouveau') %}
               {% set badge_cls = 'bg-primary' if st == 'Nouveau' else ('bg-warning text-dark' if st == 'En cours' else ('bg-success' if st in ['Envoyé', 'Terminé'] else 'bg-secondary')) %}
               <tr>
-                <td>{{ q.id }}</td>
+                <td><strong>#{{ q.id }}</strong></td>
                 <td>
-                  <strong>{{ q.name }}</strong><br>
-                  <a href="mailto:{{ q.email }}">{{ q.email }}</a><br>
-                  {{ q.phone }}<br>
-                  <small class="text-muted">{{ q.company }}{% if q.country %} — {{ q.country }}{% endif %}</small>
+                  <strong class="d-block">{{ q.name }}</strong>
+                  <small class="text-muted">{{ q.company or 'Entreprise non précisée' }} {% if q.country %}({{ q.country }}){% endif %}</small><br>
+                  <a href="mailto:{{ q.email }}" class="small text-decoration-none">{{ q.email }}</a><br>
+                  
+                  {% if q.phone %}
+                    {% set clean_phone = q.phone|replace(' ', '')|replace('+', '') %}
+                    <a href="https://wa.me/{{ clean_phone }}?text=Bonjour%20{{ q.name|urlencode }},%20c'est%20la%20direction%20technique%20WATEX%20concernant%20votre%20demande%20de%20cotation%20pour%20{{ q.product|urlencode }}." 
+                       target="_blank" 
+                       class="badge bg-success text-decoration-none mt-1" style="font-size:12px;">
+                      💬 Relancer sur WhatsApp
+                    </a>
+                  {% endif %}
                 </td>
                 <td>
-                  <strong>{{ q.product or 'Non précisé' }}</strong><br>
-                  Quantité : {{ q.quantity or '1' }}<br>
-                  {% if q.details %}<small class="text-muted">{{ q.details }}</small>{% endif %}
+                  <span class="fw-semibold text-primary">{{ q.product or 'Non précisé' }}</span><br>
+                  <small>Quantité : <strong>{{ q.quantity or '1' }}</strong></small>
                 </td>
-                <td><small>{{ q.created_at }}</small></td>
+                <td style="max-width: 250px;">
+                  <small class="text-secondary d-block" style="white-space: pre-wrap; font-size:13px;">{{ q.details or '-' }}</small>
+                  <small class="text-muted d-block mt-1" style="font-size:11px;">Reçu le : {{ q.created_at }}</small>
+                </td>
                 <td>
                   <span class="badge {{ badge_cls }} mb-2">{{ st }}</span>
                   <form method="post" action="{{ url_for('admin_update_quotation_status', quote_id=q.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <select class="form-select form-select-sm mb-2" name="status">
-                      {% for status in statuses %}<option value="{{ status }}" {% if st == status %}selected{% endif %}>{{ status }}</option>{% endfor %}
+                    <select class="form-select form-select-sm mb-1" name="status">
+                      {% for status in statuses %}
+                        <option value="{{ status }}" {% if st == status %}selected{% endif %}>{{ status }}</option>
+                      {% endfor %}
                     </select>
-                    <input class="form-control form-control-sm mb-2" name="admin_note" value="{{ q.admin_note or '' }}" placeholder="Note interne">
-                    <button class="btn btn-sm btn-primary" type="submit">Enregistrer</button>
+                    <input class="form-control form-control-sm mb-1" name="admin_note" value="{{ q.admin_note or '' }}" placeholder="Prix proposé / Note">
+                    <button class="btn btn-sm btn-outline-primary w-100" type="submit">Sauvegarder</button>
                   </form>
                 </td>
-                <td>
-                  <form method="post" action="{{ url_for('admin_delete_quotation', quote_id=q.id) }}" onsubmit="return confirm('Supprimer cette demande ?');">
+                <td class="text-end">
+                  <form method="post" action="{{ url_for('admin_delete_quotation', quote_id=q.id) }}" onsubmit="return confirm('Supprimer définitivement cette demande ?');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="btn btn-sm btn-outline-danger" type="submit">Supprimer</button>
                   </form>
@@ -180,18 +188,32 @@
           </table>
         </div>
       {% else %}
-        <p class="text-muted">Aucune demande pour ce filtre.</p>
+        <div class="alert alert-light border text-muted">Aucune demande de cotation enregistrée avec ce filtre.</div>
       {% endif %}
     </section>
 
-    <section>
-      <h2 class="h4 mb-3">Ajouter un produit</h2>
-      <form class="card card-body mb-4" method="post" enctype="multipart/form-data" action="{{ url_for('admin_add_product') }}">
+    <!-- AJOUTER UN PRODUIT -->
+    <section class="mb-5">
+      <h2 class="h4 mb-3">Ajouter un équipement au catalogue</h2>
+      <form class="card card-body shadow-sm border-0 mb-4" method="post" enctype="multipart/form-data" action="{{ url_for('admin_add_product') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="row g-3">
-          <div class="col-md-6"><label class="form-label">Nom *</label><input class="form-control" name="name" required></div>
-          <div class="col-md-3"><label class="form-label">Catégorie</label><input class="form-control" name="category" value="Routage & switching"></div>
-          <div class="col-md-3"><label class="form-label">Marque</label><input class="form-control" name="brand" value="Multi-marques"></div>
+          <div class="col-md-6">
+            <label class="form-label">Nom de l'équipement *</label>
+            <input class="form-control" name="name" required placeholder="Ex: MikroTik Cloud Core CCR2004-16G-2S+">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Catégorie</label>
+            <select class="form-select" name="category">
+              {% for cat in categories %}
+                <option value="{{ cat.name }}">{{ cat.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Marque</label>
+            <input class="form-control" name="brand" placeholder="Cisco, MikroTik, Ubiquiti, Signal Fire...">
+          </div>
           <div class="col-md-6">
             <label class="form-label">Disponibilité / Badge</label>
             <select class="form-select" name="badge">
@@ -200,56 +222,132 @@
               {% endfor %}
             </select>
           </div>
-          <div class="col-md-6"><label class="form-label">Photo</label><input class="form-control" type="file" name="image_file" accept="image/*"></div>
-          <div class="col-12"><label class="form-label">Description *</label><textarea class="form-control" name="description" rows="2" required></textarea></div>
-          <div class="col-12"><button class="btn btn-primary" type="submit">Ajouter au catalogue</button></div>
+          <div class="col-md-6">
+            <label class="form-label">Photo du produit</label>
+            <input class="form-control" type="file" name="image_file" accept="image/*">
+          </div>
+          <div class="col-12">
+            <label class="form-label">Description technique *</label>
+            <textarea class="form-control" name="description" rows="3" required placeholder="Ex: 16 ports Gigabit, 2 cages SFP+ 10G, double alimentation redondante..."></textarea>
+          </div>
+          <div class="col-12">
+            <button class="btn btn-primary px-4 py-2" type="submit">Ajouter l'équipement au catalogue</button>
+          </div>
         </div>
       </form>
+    </section>
 
-      <h2 class="h4 mb-3">Produits existants</h2>
+    <!-- GESTION DU CATALOGUE EXISTANT -->
+    <section class="mb-5">
+      <h2 class="h4 mb-3">Catalogue actuel ({{ products|length }} équipements)</h2>
       {% if products %}
         <div class="row g-3">
           {% for p in products %}
             <div class="col-12">
-              <div class="card card-body">
+              <div class="card card-body shadow-sm border-0">
                 <form method="post" enctype="multipart/form-data" action="{{ url_for('admin_edit_product', product_id=p.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <div class="row g-2 align-items-end">
                     <div class="col-auto">
-                      <img
-                        src="{{ url_for('static', filename='img/' ~ (p.image or 'mikrotik-rb5009.jpg')) }}"
-                        alt="{{ p.name }}"
-                        style="width:64px;height:64px;object-fit:contain;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;padding:4px;"
-                      >
+                      <img src="{{ url_for('static', filename='img/' ~ (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}" style="width:72px;height:72px;object-fit:contain;border-radius:8px;border:1px solid #e2e8f0;background:#f8fafc;padding:4px;">
                     </div>
-                    <div class="col-md-3"><label class="form-label">Nom</label><input class="form-control" name="name" value="{{ p.name }}" required></div>
-                    <div class="col-md-3"><label class="form-label">Catégorie</label><input class="form-control" name="category" value="{{ p.category }}"></div>
-                    <div class="col-md-2"><label class="form-label">Marque</label><input class="form-control" name="brand" value="{{ p.brand }}"></div>
                     <div class="col-md-3">
-                      <label class="form-label">Disponibilité / Badge</label>
-                      <select class="form-select" name="badge">
+                      <label class="form-label small">Nom</label>
+                      <input class="form-control form-control-sm" name="name" value="{{ p.name }}" required>
+                    </div>
+                    <div class="col-md-3">
+                      <label class="form-label small">Catégorie</label>
+                      <select class="form-select form-select-sm" name="category">
+                        {% for cat in categories %}
+                          <option value="{{ cat.name }}" {% if p.category == cat.name %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="col-md-2">
+                      <label class="form-label small">Marque</label>
+                      <input class="form-control form-control-sm" name="brand" value="{{ p.brand }}">
+                    </div>
+                    <div class="col-md-2">
+                      <label class="form-label small">Badge</label>
+                      <select class="form-select form-select-sm" name="badge">
                         {% for key, info in badge_catalog.items() %}
                           <option value="{{ key }}" {% if p.badge == key %}selected{% endif %}>{{ info.label }}</option>
                         {% endfor %}
                       </select>
                     </div>
-                    <div class="col-md-7"><label class="form-label">Description</label><textarea class="form-control" name="description" rows="2" required>{{ p.description }}</textarea></div>
-                    <div class="col-md-3"><label class="form-label">Remplacer la photo</label><input class="form-control" type="file" name="image_file" accept="image/*"></div>
+                    <div class="col-md-6">
+                      <label class="form-label small">Description</label>
+                      <textarea class="form-control form-control-sm" name="description" rows="2" required>{{ p.description }}</textarea>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label small">Remplacer la photo</label>
+                      <input class="form-control form-control-sm" type="file" name="image_file" accept="image/*">
+                    </div>
                     <div class="col-md-2">
-                      <button class="btn btn-sm btn-primary w-100" type="submit">Enregistrer</button>
+                      <button class="btn btn-sm btn-primary w-100 mb-1" type="submit">Enregistrer</button>
                     </div>
                   </div>
                 </form>
-                <form class="mt-2" method="post" action="{{ url_for('admin_delete_product', product_id=p.id) }}" onsubmit="return confirm('Supprimer ce produit ?');">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button class="btn btn-sm btn-outline-danger" type="submit">Supprimer le produit</button>
-                </form>
+                <div class="text-end mt-2">
+                  <form method="post" action="{{ url_for('admin_delete_product', product_id=p.id) }}" onsubmit="return confirm('Confirmer la suppression ?');" style="display:inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-link text-danger text-decoration-none" type="submit">Supprimer du catalogue</button>
+                  </form>
+                </div>
               </div>
             </div>
           {% endfor %}
         </div>
       {% else %}
-        <p class="text-muted">Aucun produit dans le catalogue.</p>
+        <p class="text-muted">Aucun produit dans le catalogue pour le moment.</p>
+      {% endif %}
+    </section>
+
+    <!-- COMPTES CLIENTS -->
+    <section>
+      <h2 class="h4 mb-3">Comptes Clients Inscrits ({{ users|length }})</h2>
+      {% if users %}
+        <div class="table-responsive bg-white rounded shadow-sm p-3">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>#</th>
+                <th>Client / Entreprise</th>
+                <th>Statut Compte</th>
+                <th>Dernière Activité</th>
+                <th>Sécurité</th>
+              </tr>
+            </thead>
+            <tbody>
+            {% for u in users %}
+              <tr>
+                <td>{{ u.id }}</td>
+                <td>
+                  <strong>{{ u.full_name }}</strong><br>
+                  <a href="mailto:{{ u.email }}" class="small text-decoration-none">{{ u.email }}</a>
+                  {% if u.company %}<br><small class="text-muted">{{ u.company }} {% if u.country %}({{ u.country }}){% endif %}</small>{% endif %}
+                </td>
+                <td>
+                  {% if u.is_online %}
+                    <span class="badge bg-success">En ligne</span>
+                  {% else %}
+                    <span class="badge bg-secondary">Hors ligne</span>
+                  {% endif %}
+                  {% if u.is_verified %}
+                    <span class="badge bg-info text-dark">Email Vérifié</span>
+                  {% else %}
+                    <span class="badge bg-warning text-dark">Non vérifié</span>
+                  {% endif %}
+                </td>
+                <td><small class="text-muted">{{ u.last_seen or 'Jamais connecté' }}</small></td>
+                <td><span class="badge bg-light text-dark border">Sécurisé (Hash)</span></td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted">Aucun utilisateur inscrit pour le moment.</p>
       {% endif %}
     </section>
   {% endif %}

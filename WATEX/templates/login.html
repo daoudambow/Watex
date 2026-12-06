@@ -1,26 +1,35 @@
 {% extends "base.html" %}
-{% block title %}Connexion — WATEX{% endblock %}
+{% block title %}Connexion Espace Pro — WATEX{% endblock %}
+
 {% block content %}
 <section class="page-hero">
   <div class="container">
-    <span class="eyebrow">ESPACE CLIENT WATEX</span>
-    <h1>Connexion</h1>
-    <p>Connectez-vous à votre compte pour demander une cotation ou passer commande.</p>
+    <span class="eyebrow">ESPACE PARTENAIRES & ACHATS</span>
+    <h1>Connexion Espace Pro</h1>
+    <p>Accédez à votre compte pour émettre des demandes de cotation et suivre vos commandes de matériel réseau.</p>
   </div>
 </section>
 
 <section class="section">
   <div class="container form-layout">
     <div class="form-intro">
-      <h2>Accédez à vos demandes WATEX</h2>
-      <p>Utilisez l'adresse e-mail et le mot de passe renseignés lors de votre inscription.</p>
+      <h2>Accédez à vos dossiers WATEX</h2>
+      <p>Saisissez vos identifiants professionnels enregistrés lors de votre inscription.</p>
 
       {% if verify_url %}
-        <div class="notice error" style="margin-top:16px;">
-          <strong>Lien de confirmation direct (valable 30 minutes) :</strong><br>
-          <a href="{{ verify_url }}" class="text-link" style="word-break:break-all;">{{ verify_url }}</a>
+        <div class="notice error" style="background:#fef2f2; border:1px solid #fecaca; padding:16px; border-radius:8px; margin:20px 0;">
+          <strong style="color:#991b1b; display:block; margin-bottom:6px;">⚡ Compte en attente de confirmation :</strong>
+          <p style="font-size:13px; color:#7f1d1d; margin:0 0 10px 0;">Votre compte n'est pas encore validé. Cliquez sur le lien ci-dessous pour l'activer immédiatement :</p>
+          <a href="{{ verify_url }}" class="text-link" style="word-break:break-all; font-weight:600; color:#0284c7; font-size:13px;">{{ verify_url }}</a>
         </div>
       {% endif %}
+
+      <div class="info-panel" style="background:#f8fafc; border-left:4px solid #0284c7; padding:18px; border-radius:8px; margin-top:20px;">
+        <strong style="color:#0f172a;">Cotation urgente ?</strong>
+        <p style="font-size:13px; color:#334155; margin:6px 0 0 0;">
+          Vous pouvez également déposer directement une demande de facture proforma sans vous connecter sur notre <a href="{{ url_for('quote') }}" style="color:#0284c7; font-weight:600; text-decoration:none;">formulaire direct</a>.
+        </p>
+      </div>
     </div>
 
     <form method="post" action="{{ url_for('login') }}" class="quote-form">
@@ -29,19 +38,23 @@
 
       <label>
         Email professionnel *
-        <input type="email" name="email" value="{{ email or '' }}" required>
+        <input type="email" name="email" value="{{ email or '' }}" required placeholder="m.diop@entreprise.sn" autocomplete="username">
       </label>
 
       <label>
         Mot de passe *
-        <input type="password" name="password" required>
+        <input type="password" name="password" required placeholder="••••••••" autocomplete="current-password">
       </label>
 
-      <button class="btn primary full" type="submit">Se connecter</button>
+      <button class="btn primary full" type="submit" style="padding:14px; font-size:16px; font-weight:700; margin-top:10px;">
+        Se connecter
+      </button>
 
-      <p class="small-note">
-        Pas encore de compte ?
-        <a class="text-link" href="{{ url_for('register', next=next_url or request.args.get('next', '')) if (next_url or request.args.get('next')) else url_for('register') }}">Créer un compte</a>.
+      <p class="small-note" style="text-align:center; margin-top:18px; font-size:14px; color:#64748b;">
+        Vous n'avez pas encore de compte pro ?
+        <a class="text-link" href="{{ url_for('register', next=next_url or request.args.get('next', '')) if (next_url or request.args.get('next')) else url_for('register') }}" style="color:#0284c7; font-weight:600; text-decoration:none;">
+          Créer un compte ici
+        </a>.
       </p>
     </form>
   </div>
