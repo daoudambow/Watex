@@ -9,65 +9,58 @@
 </head>
 <body>
   <header class="site-header">
-    <div class="container header-inner">
-      <a href="{{ url_for('index') }}" class="brand-link">
-        <img src="{{ url_for('static', filename='img/watex-logo.jpeg') }}" alt="WATEX" class="brand-logo">
-        <span class="brand-text">
-          <strong>WATEX</strong>
-          <small>West Africa Telecom Exchange</small>
-        </span>
+    <div class="container nav-wrap">
+      <a href="{{ url_for('index') }}" class="brand">
+        <img src="{{ url_for('static', filename='img/watex-logo.jpeg') }}" alt="WATEX">
       </a>
 
-      <nav class="nav-links" aria-label="Navigation principale">
-        <a href="{{ url_for('index') }}" class="{% if request.endpoint == 'index' %}active{% endif %}">Accueil</a>
-        <a href="{{ url_for('catalogue') }}" class="{% if request.endpoint == 'catalogue' %}active{% endif %}">Catalogue</a>
-        <a href="{{ url_for('about') }}" class="{% if request.endpoint == 'about' %}active{% endif %}">À propos</a>
-        <a href="{{ url_for('quote') }}" class="{% if request.endpoint == 'quote' %}active{% endif %}">Demander un devis</a>
+      <nav aria-label="Navigation principale">
+        <a href="{{ url_for('index') }}">Accueil</a>
+        <a href="{{ url_for('catalogue') }}">Catalogue</a>
+        <a href="{{ url_for('about') }}">À propos</a>
+        <a href="{{ url_for('quote') }}">Demander un devis</a>
 
         {% if session.get("is_admin") %}
-          <a href="{{ url_for('admin_dashboard') }}" class="btn-nav-admin">Tableau de bord Admin</a>
+          <a href="{{ url_for('admin_dashboard') }}" class="nav-admin">Tableau de bord Admin</a>
         {% elif not request.path.startswith('/admin') %}
           {% if current_user %}
             <span class="nav-user">{{ current_user.full_name }}</span>
-            <form method="post" action="{{ url_for('logout') }}" class="inline-form">
+            <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin:0;">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button type="submit" class="btn-nav-outline">Déconnexion</button>
+              <button type="submit" class="btn secondary">Déconnexion</button>
             </form>
           {% else %}
-            <a href="{{ url_for('login') }}" class="btn-nav-outline">Connexion</a>
-            <a href="{{ url_for('register') }}" class="btn-nav-primary">S'inscrire</a>
+            <a href="{{ url_for('login') }}" class="nav-cta">Connexion</a>
+            <a href="{{ url_for('register') }}" class="nav-cta">S'inscrire</a>
           {% endif %}
         {% endif %}
       </nav>
     </div>
   </header>
 
-  <main class="site-main">
-    <div class="container">
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-          <div class="flash-stack">
-            {% for category, message in messages %}
-              <div class="flash-msg flash-{{ category }}">
-                <span>{{ message }}</span>
-                <button type="button" class="flash-close" aria-label="Fermer" onclick="this.parentElement.remove()">×</button>
-              </div>
-            {% endfor %}
-          </div>
-        {% endif %}
-      {% endwith %}
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="container" style="padding-top:16px;">
+          {% for category, message in messages %}
+            <div class="notice {{ 'error' if category in ['error', 'danger'] else 'success' }}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
 
-      {% block content %}{% endblock %}
-    </div>
+    {% block content %}{% endblock %}
   </main>
 
-  <footer class="site-footer">
+  <footer class="footer">
     <div class="container footer-inner">
       <div>
-        <strong>WATEX</strong> — West Africa Telecom Exchange
-        <p class="footer-muted">Équipements réseau, fibre optique & FTTH, infrastructure & énergie, sécurité & accès.</p>
+        <strong>WATEX</strong>
+        <p>West Africa Telecom Exchange — Équipements réseau, fibre optique & FTTH, infrastructure & énergie, sécurité & accès.</p>
       </div>
-      <div class="footer-links">
+      <div style="display:flex;gap:18px;flex-wrap:wrap;">
         <a href="{{ url_for('index') }}">Accueil</a>
         <a href="{{ url_for('catalogue') }}">Catalogue</a>
         <a href="{{ url_for('quote') }}">Demander un devis</a>
