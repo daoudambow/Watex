@@ -4,9 +4,9 @@
 {% block content %}
 <section class="page-hero">
   <div class="container">
-    <span class="eyebrow">NOTRE MISSION INDUSTRIELLE</span>
-    <h1>L'approvisionnement Réseau B2B de référence</h1>
-    <p>WATEX connecte les entreprises, opérateurs et intégrateurs d'Afrique de l'Ouest aux meilleurs gisements d'équipements télécoms certifiés.</p>
+    <span class="eyebrow">À PROPOS</span>
+    <h1>Du matériel réseau professionnel, facturé en règle, à Dakar</h1>
+    <p>WATEX fournit aux fournisseurs d'accès, intégrateurs, PME et banques du matériel réseau, fibre et télécom, neuf ou reconditionné, avec facture et garantie.</p>
   </div>
 </section>
 
@@ -14,35 +14,49 @@
   <div class="container about-grid">
     <div>
       <h2>Pourquoi WATEX ?</h2>
-      <p>Sur le marché ouest-africain, les PME, banques et intégrateurs télécoms font face à un dilemme permanent : le matériel neuf importé coûte excessivement cher et met des semaines à être livré, tandis que le marché informel ne propose ni garantie, ni facture normalisée, ni support technique.</p>
-      
-      <p><strong>WATEX (West Africa Telecom Exchange)</strong> résout ce problème en opérant comme une véritable centrale d'achat B2B : nous sourçons des équipements d'entreprise reconditionnés Grade A testés en laboratoire et du matériel neuf de premier rang (Cisco, MikroTik, Ubiquiti, Signal Fire), disponibles immédiatement à Dakar ou acheminés en 5 à 7 jours par fret aérien express.</p>
+      <p>Le matériel neuf importé coûte cher et arrive en plusieurs semaines. Le marché informel est rapide, mais sans facture, sans garantie ni support. WATEX propose une troisième voie : du matériel de marques reconnues (Cisco, MikroTik, Ubiquiti, Signal Fire…), livrable à Dakar depuis notre stock quand l'article y est, ou en 5 à 7 jours sur commande depuis l'Europe.</p>
 
       <div class="info-panel">
-        <strong>Nos 3 piliers de confiance :</strong>
-        <ul style="padding-left:18px; margin-top:8px;">
-          <li><strong>Conformité légale & fiscale :</strong> Facturation Proforma et définitive aux normes (NINEA, TVA).</li>
-          <li><strong>Fiabilité technique :</strong> Tous les équipements reconditionnés sont testés sur banc d'essai et garantis 6 mois.</li>
-          <li><strong>Expertise Ingénieur :</strong> Nos équipes techniques vous conseillent sur le dimensionnement de vos liaisons (Failover, PoE, SFP 10G).</li>
+        <strong>Nos engagements</strong>
+        <ul>
+          <li><strong>Facturation en règle :</strong> proforma sous {{ quote_sla }}, facture avec NINEA et TVA.</li>
+          <li><strong>Matériel reconditionné testé :</strong>
+            {% if company.test_process %}{{ company.test_process }}{% else %}chaque équipement est testé avant la vente.{% endif %}
+            {% if company.grade_definition %}<br><em>{{ company.grade_definition }}</em>{% endif %}
+          </li>
+          <li><strong>Garantie 6 mois sur le reconditionné.</strong>
+            {% if company.warranty_terms %}{{ company.warranty_terms }}{% endif %}
+            Détail dans nos <a class="text-link" href="{{ url_for('cgv') }}">conditions générales de vente</a>.
+          </li>
+          <li><strong>Conseil technique :</strong>
+            {% if company.contact_person %}{{ company.contact_person }}{% if company.contact_title %}, {{ company.contact_title }}{% endif %}, vous{% else %}notre équipe vous{% endif %}
+            aide à choisir le bon équipement (PoE, SFP 10G, redondance).
+          </li>
         </ul>
       </div>
+
+      <h2 style="margin-top:32px;">Neuf ou reconditionné ?</h2>
+      <p>Chaque fiche du catalogue indique l'état du matériel et sa disponibilité. En cas de doute, demandez-le dans votre demande de proforma : nous répondons par écrit.</p>
     </div>
 
-    <div>
-      <div class="hero-mark">
-        <h3 style="color:var(--navy); margin-bottom:12px;">Contactez la Direction</h3>
-        <p style="font-size:14px; color:var(--muted);">Dakar, Sénégal — Hub Régional Afrique de l'Ouest</p>
-        <hr style="border:none; border-top:1px solid #e2e8f0; margin:16px 0;">
-        <ul style="list-style:none; padding:0; margin:0; font-size:14px; line-height:2;">
-          <li>📍 <strong>Siège :</strong> Dakar, Sénégal</li>
-          <li>✉️ <strong>Email B2B :</strong> contact@watex.sn</li>
-          {% if whatsapp_number %}
-          <li>💬 <strong>WhatsApp Pro :</strong> +{{ whatsapp_number }}</li>
-          {% endif %}
-        </ul>
-        <a href="{{ url_for('quote') }}" class="btn primary full" style="margin-top:20px;">Ouvrir un compte Pro</a>
-      </div>
-    </div>
+    <aside class="contact-card">
+      <h3>Nous contacter</h3>
+      <ul>
+        {% if company.name %}<li><strong>{{ company.name }}</strong>{% if company.legal_form %} ({{ company.legal_form }}){% endif %}</li>{% endif %}
+        {% if company.ninea or company.rccm %}
+          <li>{% if company.ninea %}NINEA : {{ company.ninea }}{% endif %}{% if company.ninea and company.rccm %} · {% endif %}{% if company.rccm %}RCCM : {{ company.rccm }}{% endif %}</li>
+        {% endif %}
+        <li>📍 {{ company.address or "Dakar, Sénégal" }}</li>
+        {% if company.hours %}<li>🕘 {{ company.hours }}</li>{% endif %}
+        <li>✉️ <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></li>
+        {% if whatsapp_number %}<li>💬 WhatsApp : +{{ whatsapp_number|replace('+','') }}</li>{% endif %}
+      </ul>
+      <p class="small">Réponse sous {{ quote_sla }}.</p>
+      <a href="{{ url_for('quote') }}" class="btn primary full">Demander une facture proforma</a>
+      {% if show_accounts %}
+      <a href="{{ url_for('register') }}" class="btn secondary full" style="margin-top:10px;">Créer un compte professionnel</a>
+      {% endif %}
+    </aside>
   </div>
 </section>
 {% endblock %}

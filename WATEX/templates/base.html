@@ -1,11 +1,17 @@
+{% set is_admin_area = request.path.startswith('/admin') %}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="{% block meta_description %}WATEX — centrale d'achat B2B de matériel réseau, fibre optique et télécom à Dakar. Facture proforma sous 2 h, matériel testé et garanti.{% endblock %}">
+  <meta name="theme-color" content="#0F172A">
   <title>{% block title %}WATEX — West Africa Telecom Exchange{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='img/watex-logo.jpeg') }}">
+  {# Bootstrap n'est chargé que dans l'espace admin : le site public utilise uniquement style.css #}
+  {% if is_admin_area %}
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  {% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   {% block extra_head %}{% endblock %}
 </head>
@@ -15,32 +21,27 @@
       <a href="{{ url_for('index') }}" class="brand">
         <img src="{{ url_for('static', filename='img/watex-logo.jpeg') }}" alt="WATEX" decoding="async">
       </a>
-
       <nav aria-label="Navigation principale">
-        <!-- CAS 1 : QUAND TU ES DANS L'ESPACE ADMIN (/admin) -->
-        {% if request.path.startswith('/admin') %}
-          <a href="{{ url_for('index') }}" target="_blank" style="color:var(--blue); font-weight:700;">Voir le site public ↗</a>
+        {% if is_admin_area %}
+          <a href="{{ url_for('index') }}" target="_blank" rel="noopener" style="color:var(--blue); font-weight:700;">Voir le site public ↗</a>
           {% if session.get("is_admin") %}
             <form method="post" action="{{ url_for('admin_logout') }}" style="display:inline;margin:0;">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn secondary" style="padding:4px 10px; font-size:13px; color:#dc2626 !important; border-color:#fca5a5 !important;">Déconnexion Admin</button>
             </form>
           {% endif %}
-
-        <!-- CAS 2 : SUR TOUT LE SITE PUBLIC (ZÉRO LIEN ADMIN POUR LES CLIENTS) -->
         {% else %}
           <a href="{{ url_for('index') }}">Accueil</a>
           <a href="{{ url_for('catalogue') }}">Catalogue Pro</a>
           <a href="{{ url_for('about') }}">À propos</a>
           <a href="{{ url_for('quote') }}" class="nav-cta">Demander un devis</a>
-
           {% if current_user %}
             <span class="nav-user">{{ current_user.full_name }}</span>
             <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin:0;">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button type="submit" class="btn secondary" style="padding:4px 8px; font-size:13px;">Déconnexion</button>
             </form>
-          {% else %}
+          {% elif show_accounts %}
             <a href="{{ url_for('login') }}">Connexion</a>
             <a href="{{ url_for('register') }}" style="color:var(--blue); font-weight:700;">S'inscrire</a>
           {% endif %}
@@ -50,9 +51,10 @@
   </header>
 
   <main>
+    {# Les messages flash sont affichés UNIQUEMENT ici (ne pas les répéter dans les pages enfants) #}
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        <div class="container" style="padding-top:16px;">
+        <div class="container" style="padding-top:16px;" role="status">
           {% for category, message in messages %}
             <div class="notice {{ 'error' if category in ['error', 'danger'] else 'success' }}">
               {{ message }}
@@ -69,7 +71,15 @@
     <div class="container footer-inner">
       <div>
         <strong>WATEX</strong>
-        <p>West Africa Telecom Exchange — Centrale d'approvisionnement B2B en matériel Réseau, Fibre Optique & Télécom certifié.</p>
+        <p>West Africa Telecom Exchange — Centrale d'approvisionnement B2B en matériel réseau, fibre optique &amp; télécom, testé et garanti.</p>
+        <p style="font-size:12px; opacity:.85; margin-top:8px; line-height:1.6;">
+          {% if company.name %}{{ company.name }}{% if company.legal_form %} ({{ company.legal_form }}){% endif %}<br>{% endif %}
+          {% if company.ninea %}NINEA : {{ company.ninea }}{% endif %}{% if company.ninea and company.rccm %} · {% endif %}{% if company.rccm %}RCCM : {{ company.rccm }}{% endif %}
+          {% if company.ninea or company.rccm %}<br>{% endif %}
+          {% if company.address %}{{ company.address }}<br>{% endif %}
+          {% if company.hours %}{{ company.hours }}<br>{% endif %}
+          {% if contact_email %}<a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}
+        </p>
       </div>
       <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
         <a href="{{ url_for('index') }}">Accueil</a>
@@ -81,18 +91,24 @@
         {% endif %}
       </div>
     </div>
+    <div class="container footer-legal">
+      <a href="{{ url_for('mentions_legales') }}">Mentions légales</a>
+      <a href="{{ url_for('cgv') }}">Conditions générales de vente</a>
+      <a href="{{ url_for('confidentialite') }}">Politique de confidentialité</a>
+    </div>
   </footer>
 
-  <!-- BOUTON FLOTTANT WHATSAPP PERMANENT -->
-  {% if whatsapp_number and not request.path.startswith('/admin') %}
-  <a href="https://wa.me/{{ whatsapp_number|replace('+', '')|replace(' ', '') }}?text=Bonjour%20WATEX,%20je%20souhaite%20une%20cotation%20urgente%20pour%20du%20matériel%20réseau." 
-     target="_blank" 
-     style="position:fixed; bottom:20px; right:20px; background:#25D366; color:white; padding:12px 18px; border-radius:50px; font-weight:bold; text-decoration:none; box-shadow:0 4px 15px rgba(0,0,0,0.25); z-index:9999; display:flex; align-items:center; gap:8px; font-size:14px;">
-    <span>💬</span> Devis Express WhatsApp
+  <!-- BOUTON FLOTTANT WHATSAPP -->
+  {% if whatsapp_number and not is_admin_area %}
+  <a href="https://wa.me/{{ whatsapp_number|replace('+', '')|replace(' ', '') }}?text=Bonjour%20WATEX%2C%20je%20souhaite%20une%20cotation%20pour%20du%20mat%C3%A9riel%20r%C3%A9seau."
+     target="_blank" rel="noopener" class="wa-float">
+    <span aria-hidden="true">💬</span> Devis Express WhatsApp
   </a>
   {% endif %}
 
+  {% if is_admin_area %}
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  {% endif %}
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

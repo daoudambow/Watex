@@ -32,6 +32,7 @@ class Cur:
         self.c = c
         self.pg = pg
         self.rowcount = c.rowcount
+        self.lastrowid = getattr(c, 'lastrowid', None)
 
     def fetchone(self):
         r = self.c.fetchone()
@@ -54,6 +55,13 @@ class DB:
         c = self.c.cursor()
         c.execute(self.sql(s), p)
         return Cur(c, self.pg)
+
+    def insert(self, s, p=()):
+        """INSERT qui renvoie l'id créé, sur SQLite comme sur PostgreSQL."""
+        if self.pg:
+            cur = self.execute(s + ' RETURNING id', p)
+            return cur.fetchone()['id']
+        return self.execute(s, p).lastrowid
 
     def executemany(self, s, seq):
         c = self.c.cursor()
@@ -89,110 +97,90 @@ def get_db(path=None):
     return DB(c, False)
 
 
+# Colonnes ajoutées après la création initiale (ajoutées seulement si absentes).
+NEW_COLUMNS = {
+    'products': [
+        ('image', "TEXT DEFAULT 'mikrotik-rb5009.jpg'"),
+        ('badge', "TEXT DEFAULT 'stock_dakar'"),
+        ('etat', "TEXT DEFAULT ''"),            # 'neuf' | 'reconditionne' | ''
+        ('price_from', 'INTEGER'),               # prix indicatif en FCFA
+        ('specs', "TEXT DEFAULT ''"),            # une ligne "Clé: valeur" par caractéristique
+        ('datasheet_url', "TEXT DEFAULT ''"),
+    ],
+    'users': [
+        ('is_verified', 'INTEGER DEFAULT 0'),
+        ('last_seen', 'TIMESTAMP'),
+        ('ninea', "TEXT DEFAULT ''"),
+    ],
+    'quotations': [
+        ('user_id', 'INTEGER'),
+        ('status', "TEXT DEFAULT 'Nouveau'"),
+        ('admin_note', "TEXT DEFAULT ''"),
+        ('reference', 'TEXT'),
+        ('client_type', "TEXT DEFAULT ''"),
+        ('items_json', "TEXT DEFAULT ''"),
+        ('delay', "TEXT DEFAULT ''"),
+        ('condition_pref', "TEXT DEFAULT ''"),
+        ('consent_at', 'TIMESTAMP'),
+    ],
+}
+
+
+def _add_missing_columns(db, pg):
+    for table, columns in NEW_COLUMNS.items():
+        if pg:
+            for col, ddl in columns:
+                db.execute(f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {col} {ddl}')
+        else:
+            existing = {r[1] for r in db.execute(f'PRAGMA table_info({table})').fetchall()}
+            for col, ddl in columns:
+                if col not in existing:
+                    db.execute(f'ALTER TABLE {table} ADD COLUMN {col} {ddl}')
+
+
 def init_db(path=None):
     db = get_db(path)
     pg = bool(pg_url())
     try:
-        if pg:
-            db.executescript('''
-                CREATE TABLE IF NOT EXISTS products(
-                    id BIGSERIAL PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    category TEXT NOT NULL,
-                    description TEXT NOT NULL,
-                    brand TEXT DEFAULT 'Multi-marques',
-                    image TEXT DEFAULT 'mikrotik-rb5009.jpg',
-                    badge TEXT DEFAULT 'stock_dakar'
-                );
-                CREATE TABLE IF NOT EXISTS users(
-                    id BIGSERIAL PRIMARY KEY,
-                    full_name TEXT NOT NULL,
-                    company TEXT,
-                    email TEXT NOT NULL UNIQUE,
-                    phone TEXT,
-                    country TEXT DEFAULT 'Sénégal',
-                    password_hash TEXT NOT NULL,
-                    is_verified INTEGER DEFAULT 0,
-                    last_seen TIMESTAMP,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-                CREATE TABLE IF NOT EXISTS quotations(
-                    id BIGSERIAL PRIMARY KEY,
-                    user_id BIGINT REFERENCES users(id),
-                    name TEXT NOT NULL,
-                    company TEXT,
-                    email TEXT NOT NULL,
-                    phone TEXT,
-                    country TEXT,
-                    product TEXT NOT NULL,
-                    quantity TEXT,
-                    details TEXT,
-                    status TEXT DEFAULT 'Nouveau',
-                    admin_note TEXT DEFAULT '',
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-            ''')
-            for sql in [
-                "ALTER TABLE products ADD COLUMN IF NOT EXISTS image TEXT DEFAULT 'mikrotik-rb5009.jpg'",
-                "ALTER TABLE products ADD COLUMN IF NOT EXISTS badge TEXT DEFAULT 'stock_dakar'",
-                "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified INTEGER DEFAULT 0",
-                "ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen TIMESTAMP",
-                "ALTER TABLE quotations ADD COLUMN IF NOT EXISTS user_id BIGINT",
-                "ALTER TABLE quotations ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'Nouveau'",
-                "ALTER TABLE quotations ADD COLUMN IF NOT EXISTS admin_note TEXT DEFAULT ''"
-            ]:
-                db.execute(sql)
-        else:
-            db.executescript('''
-                CREATE TABLE IF NOT EXISTS products(
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    name TEXT NOT NULL,
-                    category TEXT NOT NULL,
-                    description TEXT NOT NULL,
-                    brand TEXT DEFAULT 'Multi-marques',
-                    image TEXT DEFAULT 'mikrotik-rb5009.jpg',
-                    badge TEXT DEFAULT 'stock_dakar'
-                );
-                CREATE TABLE IF NOT EXISTS users(
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    full_name TEXT NOT NULL,
-                    company TEXT,
-                    email TEXT NOT NULL UNIQUE,
-                    phone TEXT,
-                    country TEXT DEFAULT 'Sénégal',
-                    password_hash TEXT NOT NULL,
-                    is_verified INTEGER DEFAULT 0,
-                    last_seen TIMESTAMP,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-                CREATE TABLE IF NOT EXISTS quotations(
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    user_id INTEGER,
-                    name TEXT NOT NULL,
-                    company TEXT,
-                    email TEXT NOT NULL,
-                    phone TEXT,
-                    country TEXT,
-                    product TEXT NOT NULL,
-                    quantity TEXT,
-                    details TEXT,
-                    status TEXT DEFAULT 'Nouveau',
-                    admin_note TEXT DEFAULT '',
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-            ''')
-            pc = [r[1] for r in db.execute('PRAGMA table_info(products)').fetchall()]
-            uc = [r[1] for r in db.execute('PRAGMA table_info(users)').fetchall()]
-            qc = [r[1] for r in db.execute('PRAGMA table_info(quotations)').fetchall()]
-            for col, ddl in [('image', "TEXT DEFAULT 'mikrotik-rb5009.jpg'"), ('badge', "TEXT DEFAULT 'stock_dakar'")]:
-                if col not in pc:
-                    db.execute(f'ALTER TABLE products ADD COLUMN {col} {ddl}')
-            for col, ddl in [('is_verified', 'INTEGER DEFAULT 0'), ('last_seen', 'TIMESTAMP')]:
-                if col not in uc:
-                    db.execute(f'ALTER TABLE users ADD COLUMN {col} {ddl}')
-            for col, ddl in [('user_id', 'INTEGER'), ('status', "TEXT DEFAULT 'Nouveau'"), ('admin_note', "TEXT DEFAULT ''")]:
-                if col not in qc:
-                    db.execute(f'ALTER TABLE quotations ADD COLUMN {col} {ddl}')
+        pk = 'BIGSERIAL PRIMARY KEY' if pg else 'INTEGER PRIMARY KEY AUTOINCREMENT'
+        db.executescript(f'''
+            CREATE TABLE IF NOT EXISTS products(
+                id {pk},
+                name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                description TEXT NOT NULL,
+                brand TEXT DEFAULT 'Multi-marques'
+            );
+            CREATE TABLE IF NOT EXISTS users(
+                id {pk},
+                full_name TEXT NOT NULL,
+                company TEXT,
+                email TEXT NOT NULL UNIQUE,
+                phone TEXT,
+                country TEXT DEFAULT 'Sénégal',
+                password_hash TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS quotations(
+                id {pk},
+                name TEXT NOT NULL,
+                company TEXT,
+                email TEXT NOT NULL,
+                phone TEXT,
+                country TEXT,
+                product TEXT NOT NULL,
+                quantity TEXT,
+                details TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        ''')
+        _add_missing_columns(db, pg)
+
+        # Correction des catégories (idempotent) : les catégories affichées ont de vrais produits.
+        db.execute("UPDATE products SET category = 'Infrastructure & énergie' "
+                   "WHERE name = 'Baie Murale 19 pouces 12U' AND category = 'Serveurs & VoIP'")
+        db.execute("UPDATE products SET category = 'Sécurité & accès' "
+                   "WHERE name = 'Caméra IP Dôme PoE 4MP' AND category = 'Serveurs & VoIP'")
 
         if db.execute('SELECT COUNT(*) FROM products').fetchone()[0] == 0:
             demo = [
@@ -209,11 +197,12 @@ def init_db(path=None):
                 ('Ubiquiti UniFi U7 Pro', 'Wi-Fi & radio', 'Point d’accès Wi-Fi 7.', 'Ubiquiti', 'unifi-u7-pro.jpg', 'express_europe'),
                 ('Téléphone IP Yealink T46U', 'Serveurs & VoIP', 'Téléphone IP professionnel.', 'Yealink', 'yealink-t46u.jpg', 'grade_a'),
                 ('Serveur Dell PowerEdge R640', 'Serveurs & VoIP', 'Serveur rack 1U pour datacenter.', 'Dell EMC', 'dell-r640.jpg', 'grade_a'),
-                ('Caméra IP Dôme PoE 4MP', 'Serveurs & VoIP', 'Caméra réseau PoE 4 MP.', 'Hikvision', 'hikvision-cam.jpg', 'stock_dakar'),
-                ('Baie Murale 19 pouces 12U', 'Serveurs & VoIP', 'Coffret réseau mural 12U.', 'Multi-marques', 'baie-reseau-12u.jpg', 'stock_dakar')
+                ('Caméra IP Dôme PoE 4MP', 'Sécurité & accès', 'Caméra réseau PoE 4 MP.', 'Hikvision', 'hikvision-cam.jpg', 'stock_dakar'),
+                ('Baie Murale 19 pouces 12U', 'Infrastructure & énergie', 'Coffret réseau mural 12U.', 'Multi-marques', 'baie-reseau-12u.jpg', 'stock_dakar'),
             ]
-            db.executemany('INSERT INTO products(name,category,description,brand,image,badge) VALUES(?,?,?,?,?,?)', demo)
-
+            db.executemany(
+                'INSERT INTO products(name,category,description,brand,image,badge) VALUES(?,?,?,?,?,?)', demo
+            )
         db.commit()
     finally:
         db.close()

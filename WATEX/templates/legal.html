@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}
+  {% if page == "mentions" %}Mentions légales{% elif page == "cgv" %}Conditions générales de vente{% else %}Politique de confidentialité{% endif %} — WATEX
+{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">INFORMATIONS LÉGALES</span>
+    <h1>{% if page == "mentions" %}Mentions légales{% elif page == "cgv" %}Conditions générales de vente{% else %}Politique de confidentialité{% endif %}</h1>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container legal">
+
+{% if page == "mentions" %}
+
+    <h2>Éditeur du site</h2>
+    <p>
+      {{ company.name or "[RAISON SOCIALE — À COMPLÉTER]" }}{% if company.legal_form %} — {{ company.legal_form }}{% endif %}<br>
+      NINEA : {{ company.ninea or "[À COMPLÉTER]" }}<br>
+      RCCM : {{ company.rccm or "[À COMPLÉTER]" }}<br>
+      Adresse : {{ company.address or "[ADRESSE — À COMPLÉTER]" }}<br>
+      E-mail : <a href="mailto:{{ contact_email }}">{{ contact_email }}</a><br>
+      WhatsApp : +{{ whatsapp_number|replace('+','') }}
+    </p>
+    <p>Directeur de la publication : {{ company.contact_person or "[NOM — À COMPLÉTER]" }}.</p>
+
+    <h2>Hébergement</h2>
+    <p>Le site est hébergé par Render Services, Inc., 525 Brannan Street, Suite 300, San Francisco, CA 94107, États-Unis.</p>
+
+    <h2>Propriété intellectuelle</h2>
+    <p>Les textes, images et logos de ce site sont la propriété de l'éditeur ou de leurs titulaires respectifs. Les marques citées (Cisco, MikroTik, Ubiquiti, Signal Fire, Dell, Yealink, Hikvision…) appartiennent à leurs propriétaires et sont mentionnées uniquement pour désigner les produits proposés. WATEX n'est pas, sauf mention contraire écrite, revendeur agréé de ces marques.</p>
+
+    <h2>Données personnelles</h2>
+    <p>Voir notre <a class="text-link" href="{{ url_for('confidentialite') }}">politique de confidentialité</a>.</p>
+
+{% elif page == "cgv" %}
+
+    <p><em>Dernière mise à jour : [DATE — À COMPLÉTER]</em></p>
+
+    <h2>1. Objet et champ d'application</h2>
+    <p>Les présentes conditions régissent les ventes de matériel réseau, fibre optique et télécom conclues entre {{ company.name or "[RAISON SOCIALE]" }} (« WATEX ») et ses clients professionnels. Toute commande implique l'acceptation de ces conditions.</p>
+
+    <h2>2. Devis et factures proforma</h2>
+    <p>Toute demande de cotation donne lieu à une facture proforma, transmise sous {{ quote_sla }}. La proforma est valable [DURÉE DE VALIDITÉ — ex. 7 jours] et sous réserve de disponibilité au moment de la commande. Elle précise pour chaque article : référence, quantité, prix, <strong>état (neuf ou reconditionné)</strong> et délai de livraison. Les prix indicatifs affichés sur le site ne constituent pas une offre ferme.</p>
+
+    <h2>3. Prix et taxes</h2>
+    <p>Les prix sont exprimés en francs CFA (FCFA), [HT / TTC — À PRÉCISER]. La TVA applicable est indiquée sur la facture.</p>
+
+    <h2>4. Commande et paiement</h2>
+    <p>La commande est ferme après acceptation de la proforma et réception de [ACOMPTE / PAIEMENT TOTAL — À COMPLÉTER]. Modes de paiement acceptés : [VIREMENT, WAVE, ORANGE MONEY, CHÈQUE… — À COMPLÉTER]. Conditions de paiement pour les clients en compte : [À COMPLÉTER].</p>
+
+    <h2>5. Disponibilité et livraison</h2>
+    <p>Les mentions « Stock Dakar (24h) » et « Express Europe (5-7j) » indiquent la disponibilité à la date de la proforma. Pour un article en stock, la livraison à Dakar intervient sous [DÉLAI] après paiement. Pour un article sur commande, le délai indicatif est de 5 à 7 jours après paiement et expédition par le fournisseur, hors retards de transport ou de dédouanement. Frais de livraison : [À COMPLÉTER]. Les risques sont transférés au client à la livraison. Le client vérifie le colis à la réception et signale toute anomalie sous [48 H — À COMPLÉTER].</p>
+
+    <h2>6. Matériel reconditionné</h2>
+    <p>
+      {% if company.test_process %}{{ company.test_process }}{% else %}[DÉCRIRE LE TEST RÉEL EFFECTUÉ AVANT LA VENTE — À COMPLÉTER]{% endif %}
+    </p>
+    <p>
+      {% if company.grade_definition %}{{ company.grade_definition }}{% else %}[DÉFINITION DU « GRADE A » — À COMPLÉTER]{% endif %}
+    </p>
+
+    <h2>7. Garantie</h2>
+    <p>Le matériel reconditionné est garanti 6 mois à compter de la date de livraison contre tout défaut de fonctionnement.</p>
+    <p>
+      {% if company.warranty_terms %}{{ company.warranty_terms }}{% else %}[À COMPLÉTER : qui répare ou remplace, délai de remplacement, frais de retour à la charge de qui, procédure de demande.]{% endif %}
+    </p>
+    <p>Sont exclus de la garantie : [À COMPLÉTER — ex. dommages liés à la foudre ou aux surtensions, mauvaise utilisation, ouverture ou modification de l'appareil, usure normale]. La garantie du matériel neuf est celle du constructeur : [À PRÉCISER].</p>
+
+    <h2>8. Retours et rétractation</h2>
+    <p>[À COMPLÉTER — conditions de retour des articles (délai, emballage d'origine, frais), et cas des articles commandés sur mesure ou sur commande spéciale.]</p>
+
+    <h2>9. Responsabilité</h2>
+    <p>La responsabilité de WATEX est limitée au montant de la commande concernée. WATEX ne répond pas des dommages indirects (perte d'exploitation, perte de données, etc.). Il appartient au client de vérifier la compatibilité du matériel avec son installation ; WATEX met à sa disposition un conseil technique sur demande.</p>
+
+    <h2>10. Droit applicable et litiges</h2>
+    <p>Les présentes conditions sont soumises au droit sénégalais. En cas de litige, les parties recherchent une solution amiable. À défaut, les tribunaux de [DAKAR — À CONFIRMER] sont compétents.</p>
+
+    <h2>11. Contact</h2>
+    <p>{{ contact_email }} · WhatsApp +{{ whatsapp_number|replace('+','') }}</p>
+
+{% else %}
+
+    <p><em>Dernière mise à jour : [DATE — À COMPLÉTER]</em></p>
+
+    <h2>Responsable du traitement</h2>
+    <p>{{ company.name or "[RAISON SOCIALE — À COMPLÉTER]" }}, {{ company.address or "[ADRESSE]" }}. Contact : <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>.</p>
+
+    <h2>Données collectées</h2>
+    <ul>
+      <li><strong>Demande de devis :</strong> nom, entreprise, type de structure, e-mail, téléphone, ville de livraison, équipements demandés, précisions.</li>
+      <li><strong>Compte professionnel :</strong> nom, entreprise, NINEA (facultatif), e-mail, téléphone, pays/ville, mot de passe (stocké sous forme chiffrée, jamais en clair), date de dernière connexion.</li>
+      <li><strong>Données techniques :</strong> cookie de session nécessaire au fonctionnement du site (sécurité et connexion). Nous n'utilisons pas de cookie publicitaire.</li>
+    </ul>
+
+    <h2>Finalités et bases légales</h2>
+    <ul>
+      <li>Répondre à vos demandes de devis et établir vos factures proforma (exécution de mesures précontractuelles).</li>
+      <li>Gérer votre compte et sécuriser l'accès (exécution du service).</li>
+      <li>Vous contacter au sujet de votre demande, par e-mail, téléphone ou WhatsApp.</li>
+      <li>Respecter nos obligations comptables et légales.</li>
+    </ul>
+    <p>Vos données ne sont pas vendues. Elles ne servent pas à de la prospection commerciale sans votre accord.</p>
+
+    <h2>Destinataires et sous-traitants</h2>
+    <p>Vos données sont accessibles à l'équipe WATEX. Elles sont traitées par nos prestataires techniques : hébergement (Render, États-Unis), base de données [PRÉCISER LE FOURNISSEUR], envoi d'e-mails ([SMTP / BREVO — PRÉCISER]). Certains sont situés hors du Sénégal ; les transferts sont réalisés conformément à la réglementation applicable.</p>
+
+    <h2>Durée de conservation</h2>
+    <p>Demandes de devis : [DURÉE — ex. 3 ans après le dernier contact]. Comptes : jusqu'à suppression du compte, ou [DURÉE] d'inactivité. Documents comptables : durée légale applicable.</p>
+
+    <h2>Vos droits</h2>
+    <p>Conformément à la loi sénégalaise n° 2008-12 du 25 janvier 2008 sur la protection des données à caractère personnel, vous disposez d'un droit d'accès, de rectification, d'opposition et de suppression de vos données. Pour l'exercer, écrivez à <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>. Vous pouvez aussi saisir la Commission de Protection des Données Personnelles (CDP) du Sénégal.</p>
+
+    <h2>Sécurité</h2>
+    <p>Les échanges avec le site sont chiffrés (HTTPS), les mots de passe sont chiffrés, et l'accès à l'espace d'administration est protégé.</p>
+
+{% endif %}
+
+  </div>
+</section>
+{% endblock %}

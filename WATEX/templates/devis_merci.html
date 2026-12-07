@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Demande {{ reference }} reçue — WATEX{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">DEMANDE ENREGISTRÉE</span>
+    <h1>Demande {{ reference }} reçue</h1>
+    <p>Merci {{ name }}. Votre facture proforma vous sera transmise sous <strong>{{ quote_sla }}</strong>.</p>
+  </div>
+</section>
+<section class="section">
+  <div class="container" style="max-width:720px;">
+    <div class="info-panel">
+      <strong>Et maintenant ?</strong>
+      <ul>
+        <li>Un e-mail de confirmation vient de vous être envoyé (vérifiez vos courriers indésirables).</li>
+        <li>Conservez votre référence : <strong>{{ reference }}</strong>.</li>
+        <li>Une urgence ? Écrivez-nous sur WhatsApp en rappelant cette référence.</li>
+      </ul>
+    </div>
+    <p style="margin-top:24px; display:flex; gap:12px; flex-wrap:wrap;">
+      {% if whatsapp_link %}<a class="btn primary" href="{{ whatsapp_link }}" target="_blank" rel="noopener">Suivre ma demande sur WhatsApp</a>{% endif %}
+      <a class="btn secondary" href="{{ url_for('catalogue') }}">Retour au catalogue</a>
+    </p>
+  </div>
+</section>
+{% endblock %}

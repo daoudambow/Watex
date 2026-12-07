@@ -1,0 +1,38 @@
+<article class="product-card">
+  <div class="product-thumb">
+    <img src="{{ url_for('static', filename='img/' ~ (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}" loading="lazy">
+  </div>
+  <span class="product-category">{{ p.category }}</span>
+  <h3>{{ p.name }}</h3>
+  <p>{{ p.description }}</p>
+
+  {% set spec_rows = (p.specs or '')|specs_list %}
+  {% if spec_rows %}
+  <ul class="spec-list">
+    {% for k, v in spec_rows[:4] %}
+      <li>{% if k %}<span>{{ k }}</span>{% endif %}{{ v }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <div class="card-meta">
+    {% if p.etat and p.etat in product_states and p.badge != 'grade_a' %}
+      <span class="badge-etat etat-{{ p.etat }}">{{ product_states[p.etat] }}</span>
+    {% endif %}
+    {% if p.badge and p.badge in badge_catalog %}
+      <span class="{{ badge_catalog[p.badge].css }}">{{ badge_catalog[p.badge].label }}</span>
+    {% endif %}
+  </div>
+
+  {% if p.price_from %}
+    <div class="price-from">À partir de <strong>{{ p.price_from|fcfa }} FCFA</strong> <small>(prix indicatif)</small></div>
+  {% endif %}
+
+  <div class="card-footer">
+    <span class="brand-tag">{{ p.brand }}</span>
+    {% if p.datasheet_url %}
+      <a href="{{ p.datasheet_url }}" target="_blank" rel="noopener" class="card-link">Fiche technique</a>
+    {% endif %}
+    <a href="{{ url_for('quote', product=p.name) }}" class="card-link">Proforma &rarr;</a>
+  </div>
+</article>

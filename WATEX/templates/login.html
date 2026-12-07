@@ -1,34 +1,34 @@
 {% extends "base.html" %}
-{% block title %}Connexion Espace Pro — WATEX{% endblock %}
+{% block title %}Connexion — WATEX{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
 
 {% block content %}
 <section class="page-hero">
   <div class="container">
-    <span class="eyebrow">ESPACE PARTENAIRES & ACHATS</span>
-    <h1>Connexion Espace Pro</h1>
-    <p>Accédez à votre compte pour émettre des demandes de cotation et suivre vos commandes de matériel réseau.</p>
+    <span class="eyebrow">ESPACE PRO</span>
+    <h1>Connexion</h1>
+    <p>Connectez-vous pour retrouver vos coordonnées pré-remplies à chaque demande de proforma.</p>
   </div>
 </section>
 
 <section class="section">
   <div class="container form-layout">
     <div class="form-intro">
-      <h2>Accédez à vos dossiers WATEX</h2>
-      <p>Saisissez vos identifiants professionnels enregistrés lors de votre inscription.</p>
+      <h2>Accédez à votre compte</h2>
+      <p>Saisissez les identifiants utilisés lors de votre inscription.</p>
 
       {% if verify_url %}
-        <div class="notice error" style="background:#fef2f2; border:1px solid #fecaca; padding:16px; border-radius:8px; margin:20px 0;">
-          <strong style="color:#991b1b; display:block; margin-bottom:6px;">⚡ Compte en attente de confirmation :</strong>
-          <p style="font-size:13px; color:#7f1d1d; margin:0 0 10px 0;">Votre compte n'est pas encore validé. Cliquez sur le lien ci-dessous pour l'activer immédiatement :</p>
-          <a href="{{ verify_url }}" class="text-link" style="word-break:break-all; font-weight:600; color:#0284c7; font-size:13px;">{{ verify_url }}</a>
+        <div class="notice error" style="margin:20px 0;">
+          <strong style="display:block; margin-bottom:6px;">⚡ Compte en attente de confirmation</strong>
+          <p style="font-size:13px; margin:0 0 10px 0;">Activez-le avec ce lien :</p>
+          <a href="{{ verify_url }}" class="text-link" style="word-break:break-all; font-size:13px;">{{ verify_url }}</a>
         </div>
       {% endif %}
 
-      <div class="info-panel" style="background:#f8fafc; border-left:4px solid #0284c7; padding:18px; border-radius:8px; margin-top:20px;">
-        <strong style="color:#0f172a;">Cotation urgente ?</strong>
-        <p style="font-size:13px; color:#334155; margin:6px 0 0 0;">
-          Vous pouvez également déposer directement une demande de facture proforma sans vous connecter sur notre <a href="{{ url_for('quote') }}" style="color:#0284c7; font-weight:600; text-decoration:none;">formulaire direct</a>.
-        </p>
+      <div class="info-panel">
+        <strong>Pas besoin de compte pour un devis</strong>
+        <p style="font-size:13px; margin:6px 0 0;">Vous pouvez déposer une demande de proforma sans vous connecter :
+          <a class="text-link" href="{{ url_for('quote') }}">formulaire de devis</a>.</p>
       </div>
     </div>
 
@@ -36,27 +36,36 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="next" value="{{ next_url or request.args.get('next', '') }}">
 
-      <label>
-        Email professionnel *
-        <input type="email" name="email" value="{{ email or '' }}" required placeholder="m.diop@entreprise.sn" autocomplete="username">
+      <label>E-mail professionnel *
+        <input type="email" name="email" value="{{ email or '' }}" required autocomplete="username" placeholder="m.diop@entreprise.sn">
       </label>
 
-      <label>
-        Mot de passe *
-        <input type="password" name="password" required placeholder="••••••••" autocomplete="current-password">
+      <label>Mot de passe *
+        <input type="password" name="password" id="pw" required autocomplete="current-password" placeholder="••••••••••">
       </label>
 
-      <button class="btn primary full" type="submit" style="padding:14px; font-size:16px; font-weight:700; margin-top:10px;">
-        Se connecter
-      </button>
+      <label class="consent">
+        <input type="checkbox" id="show-pw"><span>Afficher le mot de passe</span>
+      </label>
 
-      <p class="small-note" style="text-align:center; margin-top:18px; font-size:14px; color:#64748b;">
-        Vous n'avez pas encore de compte pro ?
-        <a class="text-link" href="{{ url_for('register', next=next_url or request.args.get('next', '')) if (next_url or request.args.get('next')) else url_for('register') }}" style="color:#0284c7; font-weight:600; text-decoration:none;">
-          Créer un compte ici
-        </a>.
+      <button class="btn primary full" type="submit" style="padding:14px; font-size:16px; font-weight:700; margin-top:10px;">Se connecter</button>
+
+      <p class="small-note" style="text-align:center; margin-top:16px; font-size:14px;">
+        <a class="text-link" href="{{ url_for('forgot_password') }}">Mot de passe oublié ?</a>
+      </p>
+      <p class="small-note" style="text-align:center; font-size:14px; color:#64748b;">
+        Pas encore de compte ?
+        <a class="text-link" href="{{ url_for('register', next=(next_url or request.args.get('next', ''))) if (next_url or request.args.get('next')) else url_for('register') }}">Créer un compte</a>
       </p>
     </form>
   </div>
 </section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.getElementById('show-pw').addEventListener('change', function () {
+    document.getElementById('pw').type = this.checked ? 'text' : 'password';
+  });
+</script>
 {% endblock %}

@@ -1,89 +1,68 @@
 {% extends "base.html" %}
-{% block title %}WATEX — La Centrale B2B Réseau, Fibre & Télécom au Sénégal{% endblock %}
+{% block title %}WATEX — Matériel réseau, fibre & télécom à Dakar{% endblock %}
 
 {% block content %}
-<!-- 1. HERO SECTION HAUTE TECHNOLOGIE -->
-<section class="hero" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.94) 0%, rgba(15, 23, 42, 0.78) 50%, rgba(2, 132, 199, 0.45) 100%), url('/static/img/hero-bg.jpg') center bottom / cover no-repeat !important; padding: 90px 0 100px; color: #ffffff !important;">
+<section class="hero">
   <div class="container hero-grid">
     <div class="hero-copy">
-      <span class="eyebrow" style="color:#08D5E8 !important; text-shadow:0 0 14px rgba(8, 213, 232, 0.5);">CENTRALE D'ACHAT B2B AFRIQUE DE L'OUEST</span>
-      <h1 style="color:#ffffff !important;">L'infrastructure réseau professionnelle, sans délai ni surcoût.</h1>
-      <p style="color:#e2e8f0 !important;">Approvisionnement certifié en switchs Cisco PoE, routeurs MikroTik, soudeuses fibre optique et serveurs rack. Disponible en Stock Dakar (24h) ou commande Express Europe (5-7j).</p>
-      
+      <span class="eyebrow">CENTRALE D'ACHAT B2B · DAKAR</span>
+      <h1>Matériel réseau professionnel, facturé en règle et livré à Dakar.</h1>
+      <p>Switchs Cisco PoE, routeurs MikroTik, soudeuses fibre optique, serveurs rack : neuf ou reconditionné testé, avec facture proforma sous {{ quote_sla }}.</p>
+
       <div class="hero-actions">
-        <a href="{{ url_for('catalogue') }}" class="btn primary">Consulter le Catalogue Pro</a>
-        <a href="{{ url_for('quote') }}" class="btn secondary">Demander une Facture Proforma</a>
+        <a href="{{ url_for('catalogue') }}" class="btn primary">Consulter le catalogue</a>
+        <a href="{{ url_for('quote') }}" class="btn secondary">Demander une facture proforma</a>
       </div>
 
-      <div class="trust-line" style="color:#94a3b8 !important;">
-        <span>Facturation normalisée TVA / NINEA</span>
-        <span>Reconditionné Grade A garanti 6 mois</span>
-        <span>Livraison Dakar & Régions</span>
+      <div class="trust-line">
+        <span>Facture avec NINEA et TVA</span>
+        <span>Reconditionné testé, garanti 6 mois</span>
+        <span>Livraison à Dakar</span>
       </div>
     </div>
 
     <div class="hero-mark">
-      <img src="{{ url_for('static', filename='img/cisco-2960x.jpg') }}" alt="Équipement Réseau WATEX">
+      <img src="{{ url_for('static', filename='img/cisco-2960x.jpg') }}" alt="Switch Cisco Catalyst 2960-X">
     </div>
   </div>
 </section>
 
-<!-- 2. RUBAN DES MARQUES RECONNUES (BRAND TRUST BAR) -->
-<section style="background:#0b1329; border-bottom:1px solid #1e293b; padding:22px 0;">
-  <div class="container" style="display:flex; justify-content:space-around; align-items:center; flex-wrap:wrap; gap:20px; color:#64748b; font-weight:800; font-size:15px; letter-spacing:1.5px; text-transform:uppercase;">
-    <span style="color:#94a3b8;">CISCO SYSTEMS</span>
-    <span style="color:#94a3b8;">MIKROTIK</span>
-    <span style="color:#94a3b8;">UBIQUITI UNIFI</span>
-    <span style="color:#94a3b8;">SIGNAL FIRE</span>
-    <span style="color:#94a3b8;">DELL EMC</span>
-    <span style="color:#94a3b8;">YEALINK</span>
-  </div>
-</section>
-
-<!-- 3. PROCESSUS EN 3 ÉTAPES (COMMENT ÇA MARCHE) -->
-<section class="section" style="padding:60px 0; background:#f8fafc; border-bottom:1px solid #e2e8f0;">
+<section class="brand-bar">
   <div class="container">
-    <div style="text-align:center; max-width:650px; margin:0 auto 40px auto;">
-      <span class="eyebrow">PROCESSUS D'APPROVISIONNEMENT RAPIDE</span>
-      <h2 style="font-size:28px; color:var(--navy); margin-top:8px;">Comment commander sur WATEX ?</h2>
+    <small>Marques disponibles</small>
+    <span>Cisco</span><span>MikroTik</span><span>Ubiquiti</span><span>Signal Fire</span><span>Dell</span><span>Yealink</span>
+  </div>
+</section>
+
+<section class="section soft">
+  <div class="container">
+    <div class="center-heading">
+      <span class="eyebrow">COMMENT ÇA MARCHE</span>
+      <h2>Commander sur WATEX en 3 étapes</h2>
     </div>
-
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:24px;">
-      <!-- ÉTAPE 1 -->
-      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; position:relative;">
-        <div style="background:#e0f2fe; color:#0284c7; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-weight:800; margin-bottom:14px;">1</div>
-        <h3 style="font-size:18px; color:var(--navy); margin-bottom:8px;">Sélectionnez vos besoins</h3>
-        <p style="font-size:14px; color:var(--muted); margin:0;">Choisissez vos références au catalogue ou transmettez votre bordereau technique personnalisé.</p>
-      </div>
-
-      <!-- ÉTAPE 2 -->
-      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; position:relative;">
-        <div style="background:#e0f2fe; color:#0284c7; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-weight:800; margin-bottom:14px;">2</div>
-        <h3 style="font-size:18px; color:var(--navy); margin-bottom:8px;">Proforma sous 2 heures</h3>
-        <p style="font-size:14px; color:var(--muted); margin:0;">Nos ingénieurs valident les compatibilités et vous émettent une Facture Proforma officielle (TVA/NINEA).</p>
-      </div>
-
-      <!-- ÉTAPE 3 -->
-      <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; position:relative;">
-        <div style="background:#e0f2fe; color:#0284c7; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; font-weight:800; margin-bottom:14px;">3</div>
-        <h3 style="font-size:18px; color:var(--navy); margin-bottom:8px;">Livraison & Garantie</h3>
-        <p style="font-size:14px; color:var(--muted); margin:0;">Réception express sur site à Dakar (24h en stock ou 5-7j sur commande) avec garantie 6 mois incluse.</p>
-      </div>
+    <div class="steps">
+      <div class="step"><div class="step-num">1</div>
+        <h3>Choisissez vos équipements</h3>
+        <p>Sélectionnez vos références au catalogue, ou décrivez votre besoin si la référence n'y figure pas.</p></div>
+      <div class="step"><div class="step-num">2</div>
+        <h3>Recevez votre proforma</h3>
+        <p>Notre équipe technique vérifie la compatibilité et vous envoie une facture proforma (TVA / NINEA) sous {{ quote_sla }}.</p></div>
+      <div class="step"><div class="step-num">3</div>
+        <h3>Livraison et garantie</h3>
+        <p>Livraison à Dakar : depuis notre stock quand l'article y est, sinon sur commande depuis l'Europe. Garantie 6 mois sur le reconditionné.</p></div>
     </div>
   </div>
 </section>
 
-<!-- 4. CATÉGORIES -->
 <section class="section">
   <div class="container">
     <div class="section-heading">
       <div>
-        <span class="eyebrow">NOS DOMAINES D'EXPERTISE</span>
-        <h2>Équipements pour FAI, Intégrateurs & DSI</h2>
+        <span class="eyebrow">NOS CATÉGORIES</span>
+        <h2>Équipements pour FAI, intégrateurs et DSI</h2>
       </div>
       <a href="{{ url_for('catalogue') }}" class="text-link">Tout le catalogue &rarr;</a>
     </div>
-
     <div class="category-grid">
       {% for cat in categories %}
       <a href="{{ url_for('catalogue', category=cat.name) }}" class="category-card">
@@ -96,52 +75,31 @@
   </div>
 </section>
 
-<!-- 5. PRODUITS EN VEDETTE -->
 <section class="section soft">
   <div class="container">
     <div class="section-heading">
       <div>
-        <span class="eyebrow">DISPONIBILITÉS IMMÉDIATES</span>
-        <h2>Équipements les plus demandés à Dakar</h2>
+        <span class="eyebrow">SÉLECTION</span>
+        <h2>Équipements du catalogue</h2>
       </div>
       <a href="{{ url_for('quote') }}" class="btn primary">Chiffrer un projet</a>
     </div>
-
     <div class="product-grid">
-      {% for p in featured %}
-      <article class="product-card">
-        <div class="product-thumb">
-          <img src="{{ url_for('static', filename='img/' ~ (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}">
-        </div>
-        <span class="product-category">{{ p.category }}</span>
-        <h3>{{ p.name }}</h3>
-        <p>{{ p.description }}</p>
-
-        <div class="card-footer">
-          <span class="brand-tag">{{ p.brand }}</span>
-          {% if p.badge and p.badge in badge_catalog %}
-            <span class="{{ badge_catalog[p.badge].css }}">{{ badge_catalog[p.badge].label }}</span>
-          {% endif %}
-          <a href="{{ url_for('quote', product=p.name) }}" class="card-link" style="color:var(--blue);font-weight:bold;">Cotation &rarr;</a>
-        </div>
-      </article>
-      {% endfor %}
+      {% for p in featured %}{% include "_product_card.html" %}{% endfor %}
     </div>
-
     <div class="center-action">
-      <a href="{{ url_for('catalogue') }}" class="btn secondary">Voir les 15+ références en catalogue</a>
+      <a href="{{ url_for('catalogue') }}" class="btn secondary">Voir tout le catalogue</a>
     </div>
   </div>
 </section>
 
-<!-- 6. BANDEAU CTA B2B -->
 <section class="cta-band">
   <div class="container cta-inner">
     <div>
-      <span class="eyebrow light">RÉPONSE EN 2 HEURES OUVRÉES</span>
-      <h2>Besoin d'un chiffrage sur mesure pour un appel d'offres ou un chantier ?</h2>
+      <span class="eyebrow light">RÉPONSE SOUS {{ quote_sla|upper }}</span>
+      <h2>Un appel d'offres ou un chantier à chiffrer ?</h2>
     </div>
-    <a href="{{ url_for('quote') }}" class="btn white">Demander une Cotation Immédiate</a>
+    <a href="{{ url_for('quote') }}" class="btn white">Demander une cotation</a>
   </div>
 </section>
 {% endblock %}
