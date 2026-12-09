@@ -1,3 +1,6 @@
+Copiez **uniquement** le contenu du bloc ci-dessous, de `import csv` jusqu'à la dernière ligne `app.run(...)`. Avant de coller, faites `Ctrl+A` puis `Suppr` dans `app.py` pour repartir d'un fichier vide. Je n'ai rien écrit après le bloc, pour que rien d'autre ne soit copié par erreur.
+
+```python
 import csv
 import html
 import io
@@ -90,7 +93,7 @@ ADMIN_PASSWORD = (
 if IS_PRODUCTION and not ADMIN_PASSWORD and not ADMIN_PASSWORD_HASH:
     app.logger.warning("ADMIN_PASSWORD / ADMIN_PASSWORD_HASH non définis : l'espace admin est désactivé.")
 
-WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "221771434837")
+WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "+221771434837")
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@watex.sn")
 ADMIN_NOTIFY_EMAIL = os.environ.get("ADMIN_NOTIFY_EMAIL", "").strip()
 if not ADMIN_NOTIFY_EMAIL:
@@ -101,17 +104,17 @@ if not ADMIN_NOTIFY_EMAIL:
 
 # --- Informations légales / confiance (à renseigner dans les variables Render) -
 COMPANY = {
-    "name": os.environ.get("COMPANY_NAME", "").strip(),               # raison sociale
-    "legal_form": os.environ.get("COMPANY_LEGAL_FORM", "").strip(),   # SARL, SUARL, entreprise individuelle…
+    "name": os.environ.get("COMPANY_NAME", "").strip(),
+    "legal_form": os.environ.get("COMPANY_LEGAL_FORM", "").strip(),
     "ninea": os.environ.get("COMPANY_NINEA", "").strip(),
     "rccm": os.environ.get("COMPANY_RCCM", "").strip(),
-    "address": os.environ.get("COMPANY_ADDRESS", "").strip(),         # rue, quartier, repère
-    "hours": os.environ.get("COMPANY_HOURS", "").strip(),             # ex. "Lun-Ven 9h-18h, Sam 9h-13h"
+    "address": os.environ.get("COMPANY_ADDRESS", "").strip(),
+    "hours": os.environ.get("COMPANY_HOURS", "").strip(),
     "contact_person": os.environ.get("COMPANY_CONTACT_PERSON", "").strip(),
     "contact_title": os.environ.get("COMPANY_CONTACT_TITLE", "").strip(),
-    "test_process": os.environ.get("COMPANY_TEST_PROCESS", "").strip(),          # description réelle du test
-    "grade_definition": os.environ.get("COMPANY_GRADE_DEFINITION", "").strip(),  # ce que veut dire "Grade A"
-    "warranty_terms": os.environ.get("COMPANY_WARRANTY_TERMS", "").strip(),      # conditions de garantie
+    "test_process": os.environ.get("COMPANY_TEST_PROCESS", "").strip(),
+    "grade_definition": os.environ.get("COMPANY_GRADE_DEFINITION", "").strip(),
+    "warranty_terms": os.environ.get("COMPANY_WARRANTY_TERMS", "").strip(),
 }
 QUOTE_SLA = os.environ.get("QUOTE_SLA", "2 heures ouvrées").strip()
 SHOW_ACCOUNTS = os.environ.get("SHOW_ACCOUNTS", "1").strip().lower() in {"1", "true", "yes"}
@@ -144,7 +147,6 @@ RESET_TOKEN_MAX_AGE = 3600  # 1 heure
 ACTIVE_WINDOW_MINUTES = 15
 MIN_PASSWORD_LENGTH = 10
 MAX_QUOTE_LINES = 15
-
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 # --- Badges, états et catégories ---------------------------------------------
@@ -190,20 +192,30 @@ QUOTE_CONDITIONS = [
 ]
 
 _DB_INITIALIZED = False
+_DB_INIT_LOCK = threading.Lock()
+
 
 # ==============================================================================
 # OUTILS
 # ==============================================================================
 def ensure_db_initialized():
     global _DB_INITIALIZED
-    if not _DB_INITIALIZED:
+    if _DB_INITIALIZED:
+        return
+    with _DB_INIT_LOCK:
+        if _DB_INITIALIZED:
+            return
         try:
             init_db()
+            _DB_INITIALIZED = True
         except TypeError:
-            init_db(app.config.get("DATABASE"))
+            try:
+                init_db(app.config.get("DATABASE"))
+                _DB_INITIALIZED = True
+            except Exception as e:
+                app.logger.error(f"Erreur d'initialisation de la base : {e}")
         except Exception as e:
             app.logger.error(f"Erreur d'initialisation de la base : {e}")
-        _DB_INITIALIZED = True
 
 
 _RATE_BUCKETS: dict = defaultdict(deque)
@@ -212,7 +224,7 @@ _RATE_BUCKETS: dict = defaultdict(deque)
 def _rate_limited(key: str, limit: int, window_seconds: int) -> bool:
     """Limiteur simple en mémoire (par processus). Retourne True si la limite est dépassée."""
     now = time.time()
-    if len(_RATE_BUCKETS) > 5000:  # purge des clés vides pour éviter une fuite mémoire
+    if len(_RATE_BUCKETS) > 5000:
         for k in [k for k, v in _RATE_BUCKETS.items() if not v]:
             _RATE_BUCKETS.pop(k, None)
     bucket = _RATE_BUCKETS[key]
@@ -299,6 +311,23 @@ def _save_uploaded_image(file_storage) -> str | None:
     return f"uploads/{safe_name}"
 
 
+def _delete_uploaded_image_if_unused(db, image_rel: str):
+    """Supprime le fichier uploadé s'il n'est plus utilisé par aucun produit.
+    L'image par défaut (hors du dossier uploads/) n'est jamais supprimée."""
+    rel = (image_rel or "").strip().lstrip("/")
+    if not rel.startswith("uploads/"):
+        return
+    in_use = db.execute("SELECT 1 FROM products WHERE image = ? LIMIT 1", (rel,)).fetchone()
+    if in_use:
+        return
+    target = (UPLOAD_DIR / Path(rel).name).resolve()
+    if target.parent == UPLOAD_DIR.resolve() and target.is_file():
+        try:
+            target.unlink()
+        except OSError as exc:
+            app.logger.warning(f"Suppression image impossible ({target}) : {exc}")
+
+
 def _csv_safe(value) -> str:
     """Neutralise l'injection de formules quand le CSV est ouvert dans Excel."""
     text = "" if value is None else str(value)
@@ -364,12 +393,12 @@ def get_active_categories():
         finally:
             db.close()
     except Exception:
-        return KNOWN_CATEGORIES  # base pas prête : on ne met rien en cache
+        return KNOWN_CATEGORIES
     counts = {r["category"]: r["n"] for r in rows if r["category"]}
     known_names = {c["name"] for c in KNOWN_CATEGORIES}
     result = [{**c, "count": counts[c["name"]]} for c in KNOWN_CATEGORIES if counts.get(c["name"])]
     for name, n in counts.items():
-        if name not in known_names:  # catégorie ajoutée à la main en base
+        if name not in known_names:
             result.append({"name": name, "icon": "▣", "desc": "", "count": n})
     _CAT_CACHE.update(ts=now, data=result)
     return result
@@ -416,6 +445,7 @@ def _send_via_smtp(to_email: str, subject: str, text_body: str, html_body: str |
     msg.set_content(text_body)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
+
     context = ssl.create_default_context()
     if SMTP_USE_SSL or SMTP_PORT == 465:
         with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15, context=context) as server:
@@ -443,11 +473,8 @@ def _send_via_brevo(to_email: str, subject: str, text_body: str, html_body: str 
         "to": [{"email": to_email}],
         "subject": subject,
         "textContent": text_body,
+        "htmlContent": html_body or ("<pre style=\"font-family:inherit\">" + html.escape(text_body) + "</pre>"),
     }
-    if html_body:
-        payload["htmlContent"] = html_body
-    else:
-        payload["htmlContent"] = "<pre style=\"font-family:inherit\">" + html.escape(text_body) + "</pre>"
     req = urllib.request.Request(
         "https://api.brevo.com/v3/smtp/email",
         data=json.dumps(payload).encode("utf-8"),
@@ -616,7 +643,8 @@ def _verify_email_token(token: str) -> str | None:
 
 
 def _generate_reset_token(email: str, password_hash: str) -> str:
-    # Le fragment du hash rend le lien à usage unique : dès que le mot de passe change, il devient invalide.
+    # Le token embarque la fin du hash actuel : dès que le mot de passe change,
+    # le lien devient invalide (usage unique).
     return _serializer(RESET_TOKEN_SALT).dumps({"e": email.strip().lower(), "h": password_hash[-16:]})
 
 
@@ -655,14 +683,14 @@ def _verify_admin_password(password: str) -> bool:
 # ==============================================================================
 @app.before_request
 def _before_request():
-    # Pas de session ni de base pour les fichiers statiques et les pings de surveillance.
     if request.endpoint in {"static", "healthz", "robots_txt"}:
         return None
+
     ensure_db_initialized()
+
+    # Protection CSRF : jeton en session, vérifié sur tous les POST
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_hex(24)
-
-    # Vérification CSRF sur toutes les requêtes POST
     if request.method == "POST":
         sent_token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
         expected = session.get("csrf_token")
@@ -670,6 +698,7 @@ def _before_request():
             flash("Session ou jeton de sécurité expiré. Veuillez réessayer.", "error")
             return redirect(_safe_referrer())
 
+    # Chargement de l'utilisateur connecté (le hash du mot de passe n'est pas sélectionné)
     g.current_user = None
     user_id = session.get("user_id")
     if user_id:
@@ -686,7 +715,6 @@ def _before_request():
             if row and row["is_verified"]:
                 g.current_user = dict(row)
                 last = _parse_timestamp(row["last_seen"])
-                # On n'écrit en base qu'une fois par minute (et non à chaque requête)
                 if not last or (datetime.now(timezone.utc) - last) > timedelta(seconds=60):
                     db.execute("UPDATE users SET last_seen = CURRENT_TIMESTAMP WHERE id = ?", (user_id,))
                     db.commit()
@@ -808,7 +836,6 @@ def about():
     return render_template("about.html")
 
 
-# --- Pages légales -------------------------------------------------------------
 @app.get("/cgv")
 def cgv():
     return render_template("legal.html", page="cgv")
@@ -1134,7 +1161,9 @@ def login():
 
 @app.post("/logout")
 def logout():
-    session.pop("user_id", None)
+    # Vide toute la session (client ET admin) et régénère le jeton CSRF
+    session.clear()
+    session["csrf_token"] = secrets.token_hex(24)
     flash("Vous êtes déconnecté.", "success")
     return redirect(url_for("index"))
 
@@ -1197,6 +1226,9 @@ def reset_password(token: str):
                 (generate_password_hash(password), user["id"]),
             )
             db.commit()
+            # On coupe la session en cours si c'est le même compte.
+            if session.get("user_id") == user["id"]:
+                session.pop("user_id", None)
             flash("Mot de passe modifié. Vous pouvez vous connecter.", "success")
             return redirect(url_for("login"))
     finally:
@@ -1238,7 +1270,7 @@ def admin_login():
         user_ok = secrets.compare_digest(username.encode("utf-8"), ADMIN_USERNAME.encode("utf-8"))
         pass_ok = _verify_admin_password(password)
         if user_ok and pass_ok:
-            session.clear()
+            session.clear()  # nouvelle session (anti fixation)
             session["csrf_token"] = secrets.token_hex(24)
             session.permanent = True
             session["is_admin"] = True
@@ -1253,8 +1285,9 @@ def admin_login():
 
 @app.post("/admin/logout")
 def admin_logout():
-    session.pop("is_admin", None)
-    session.pop("admin_user", None)
+    # Vide toute la session et régénère le jeton CSRF
+    session.clear()
+    session["csrf_token"] = secrets.token_hex(24)
     flash("Session administrateur fermée.", "success")
     return redirect(url_for("admin_login"))
 
@@ -1453,8 +1486,13 @@ def admin_edit_product(product_id: int):
     set_clause = ", ".join(f"{col} = ?" for col in assignments)
     db = get_db()
     try:
+        existing = db.execute("SELECT image FROM products WHERE id = ?", (product_id,)).fetchone()
+        old_image = existing["image"] if existing else ""
         db.execute(f"UPDATE products SET {set_clause} WHERE id = ?", [*assignments.values(), product_id])
         db.commit()
+        # Si une nouvelle image remplace l'ancienne, on supprime l'ancienne si plus utilisée
+        if uploaded_rel and old_image and old_image != uploaded_rel:
+            _delete_uploaded_image_if_unused(db, old_image)
     finally:
         db.close()
     _invalidate_category_cache()
@@ -1467,8 +1505,13 @@ def admin_edit_product(product_id: int):
 def admin_delete_product(product_id: int):
     db = get_db()
     try:
+        existing = db.execute("SELECT image FROM products WHERE id = ?", (product_id,)).fetchone()
+        old_image = existing["image"] if existing else ""
         db.execute("DELETE FROM products WHERE id = ?", (product_id,))
         db.commit()
+        # Supprime aussi le fichier image orphelin
+        if old_image:
+            _delete_uploaded_image_if_unused(db, old_image)
     finally:
         db.close()
     _invalidate_category_cache()
