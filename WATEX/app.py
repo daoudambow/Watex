@@ -1,4 +1,3 @@
-
 import csv
 import html
 import io
@@ -146,8 +145,9 @@ BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", "").strip()
 APP_BASE_URL = os.environ.get("APP_BASE_URL", "https://watex-app.onrender.com").strip().rstrip("/")
 
 # Afficher le lien de validation à l'écran si l'e-mail n'a pas pu partir.
-# ATTENTION : à laisser à 0 en production normale. À mettre à 1 uniquement le temps
-# de régler l'envoi d'e-mails.
+# ATTENTION : à laisser à 0 en production normale. Quand ce réglage est actif, l'envoi de
+# l'e-mail de confirmation redevient SYNCHRONE (volontairement, pour du dépannage ponctuel) :
+# ne le laisse pas activé en continu, car cela réintroduit un écart de temps de réponse.
 ALLOW_INLINE_VERIFY = os.environ.get("ALLOW_INLINE_VERIFY", "0").strip().lower() in {"1", "true", "yes"}
 
 EMAIL_TOKEN_SALT = "watex-email-verify-v1"
@@ -172,13 +172,15 @@ PRODUCT_STATES = {
 }
 
 # Seules les catégories qui contiennent au moins un produit sont affichées au public.
+# Les descriptions ne citent QUE ce qui est au catalogue : ajoute « onduleurs », « pare-feux »…
+# quand tu les auras vraiment en stock.
 KNOWN_CATEGORIES = [
     {"name": "Routage & switching", "icon": "⇄", "desc": "Routeurs cœur, switches managés PoE+ et équipements d'accès."},
-    {"name": "Fibre optique & FTTH", "icon": "◈", "desc": "Soudeuses, jarretières, tiroirs optiques et modules SFP/SFP+."},
-    {"name": "Wi-Fi & radio", "icon": "◉", "desc": "Points d'accès Wi-Fi professionnels et liaisons radio."},
-    {"name": "Serveurs & VoIP", "icon": "▤", "desc": "Serveurs, téléphonie IP et équipements de communication."},
-    {"name": "Infrastructure & énergie", "icon": "⚡", "desc": "Baies 19 pouces, onduleurs rackables et câblage structuré."},
-    {"name": "Sécurité & accès", "icon": "🛡", "desc": "Pare-feux, contrôle d'accès et caméras réseau."},
+    {"name": "Fibre optique & FTTH", "icon": "◈", "desc": "Soudeuses, OTDR, câbles fibre et modules SFP/SFP+."},
+    {"name": "Wi-Fi & radio", "icon": "◉", "desc": "Points d'accès Wi-Fi 6 et Wi-Fi 7 pour entreprises."},
+    {"name": "Serveurs & VoIP", "icon": "▤", "desc": "Serveurs rack et téléphonie IP professionnelle."},
+    {"name": "Infrastructure & énergie", "icon": "⚡", "desc": "Baies et coffrets réseau 19 pouces."},
+    {"name": "Sécurité & accès", "icon": "🛡", "desc": "Caméras IP PoE et équipements de sécurité réseau."},
 ]
 
 QUOTE_STATUSES = ["Nouveau", "En cours", "Envoyé", "Archivé"]
@@ -203,6 +205,13 @@ QUOTE_CONDITIONS = [
 
 _DB_INITIALIZED = False
 _DB_INIT_LOCK = threading.Lock()
+
+# Hash de mot de passe "neutre", calculé une fois au démarrage, utilisé pour que la
+# connexion prenne EXACTEMENT le même temps que l'e-mail existe ou non (voir login()).
+# Sans cela, un e-mail inconnu répond instantanément alors qu'un e-mail connu attend le
+# temps du calcul du hash : cet écart permet de deviner, à distance, quelles adresses
+# sont inscrites, simplement en chronométrant les réponses.
+_DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_hex(16))
 
 
 # ==============================================================================
@@ -508,7 +517,10 @@ def _send_email(to_email: str, subject: str, text_body: str, html_body: str | No
 
 
 def _send_async(to_email: str, subject: str, text_body: str, html_body: str | None = None):
-    """Envoie l'e-mail en arrière-plan : l'utilisateur n'attend pas le serveur SMTP."""
+    """Envoie l'e-mail en arrière-plan : l'utilisateur n'attend pas le serveur SMTP.
+    C'est aussi une protection : si l'envoi se faisait dans la requête, le temps de
+    réponse trahirait si un e-mail existe déjà en base (voir le commentaire sur
+    _DUMMY_PASSWORD_HASH plus haut, même principe)."""
     subject = re.sub(r"[\r\n]+", " ", subject)
 
     def _job():
@@ -531,7 +543,9 @@ def _email_shell(inner_html: str) -> str:
     """
 
 
-def send_verification_email(to_email: str, full_name: str, verify_url: str) -> tuple[bool, str]:
+def _verification_email_content(full_name: str, verify_url: str) -> tuple[str, str, str]:
+    """Construit le sujet et les deux corps (texte, HTML) de l'e-mail de confirmation,
+    sans l'envoyer : utilisé à la fois par la version synchrone et la version async."""
     subject = "Confirmation de votre compte Espace Pro — WATEX"
     wa_display, _wa_url = _format_whatsapp_display(WHATSAPP_NUMBER)
     text_body = (
@@ -555,12 +569,27 @@ def send_verification_email(to_email: str, full_name: str, verify_url: str) -> t
         </p>
         <p style="font-size: 13px; color: #64748b;">Ce lien est valable 30 minutes.</p>
     """)
+    return subject, text_body, html_body
+
+
+def send_verification_email(to_email: str, full_name: str, verify_url: str) -> tuple[bool, str]:
+    """Version SYNCHRONE : attend la réponse du fournisseur d'e-mail. Réservée au mode
+    ALLOW_INLINE_VERIFY (dépannage), car elle introduit un écart de temps de réponse."""
+    subject, text_body, html_body = _verification_email_content(full_name, verify_url)
     try:
         _send_email(to_email, subject, text_body, html_body)
         return True, ""
     except Exception as exc:
         app.logger.error(f"Échec envoi e-mail vers {to_email} : {exc}")
         return False, str(exc)
+
+
+def send_verification_email_async(to_email: str, full_name: str, verify_url: str) -> None:
+    """Version normale : envoi en arrière-plan, sans attendre. À utiliser partout sauf
+    en dépannage (ALLOW_INLINE_VERIFY=1), pour ne pas révéler par le temps de réponse
+    si une adresse e-mail est déjà inscrite."""
+    subject, text_body, html_body = _verification_email_content(full_name, verify_url)
+    _send_async(to_email, subject, text_body, html_body)
 
 
 def send_reset_email(to_email: str, full_name: str, reset_url: str):
@@ -742,6 +771,9 @@ def _security_headers(resp):
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    # Défense en profondeur contre un XSS qui aurait échappé à l'échappement Jinja2 :
+    # aucun script externe n'est autorisé, et le site n'en charge aucun.
+    resp.headers.setdefault("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; frame-ancestors 'self'")
     if IS_PRODUCTION:
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     path = request.path
@@ -772,6 +804,20 @@ def _page_not_found(_e):
         "a{color:#0284c7;font-weight:bold;text-decoration:none}</style></head>"
         "<body><div><h1>404</h1><p>Cette page n'existe pas.</p><a href='/'>Retour à l'accueil</a></div></body></html>",
         404,
+    )
+
+
+@app.errorhandler(500)
+def _server_error(exc):
+    app.logger.error(f"Erreur 500 : {exc}")
+    return (
+        "<!DOCTYPE html><html lang='fr'><head><meta charset='UTF-8'><title>Erreur — WATEX</title>"
+        "<style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;"
+        "height:100vh;margin:0;background:#f8fafc;color:#0f172a;text-align:center}"
+        "a{color:#0284c7;font-weight:bold;text-decoration:none}</style></head>"
+        "<body><div><h1>Une erreur est survenue</h1><p>Réessayez dans un instant ou écrivez-nous sur "
+        "WhatsApp.</p><a href='/'>Retour à l'accueil</a></div></body></html>",
+        500,
     )
 
 
@@ -1072,6 +1118,8 @@ def register():
             flash("Vous devez accepter les conditions et la politique de confidentialité.", "error")
             return render_template("register.html", form_data=request.form)
 
+        # Calculé AVANT de regarder si le compte existe déjà : ainsi le temps de calcul
+        # du hash est le même, que l'adresse soit nouvelle ou déjà prise (voir plus bas).
         password_hash = generate_password_hash(password)
         verify_url = None
         send_name = None
@@ -1101,10 +1149,17 @@ def register():
             db.close()
 
         if verify_url and send_name:
-            sent, _err = send_verification_email(email, send_name, verify_url)
-            if not sent and ALLOW_INLINE_VERIFY and created_now:
-                flash("Compte créé, mais l'e-mail n'a pas pu être envoyé. Validez votre accès via le lien ci-dessous.", "error")
-                return render_template("register.html", form_data=request.form, verify_url=verify_url)
+            if ALLOW_INLINE_VERIFY:
+                # Mode dépannage explicite : envoi synchrone, pour pouvoir afficher le
+                # lien si l'envoi échoue. À ne garder actif que le temps de régler l'e-mail.
+                sent, _err = send_verification_email(email, send_name, verify_url)
+                if not sent and created_now:
+                    flash("Compte créé, mais l'e-mail n'a pas pu être envoyé. Validez votre accès via le lien ci-dessous.", "error")
+                    return render_template("register.html", form_data=request.form, verify_url=verify_url)
+            else:
+                # Mode normal : envoi en arrière-plan. Ni plus lent, ni plus rapide selon
+                # que l'adresse existe déjà ou non : rien à deviner depuis l'extérieur.
+                send_verification_email_async(email, send_name, verify_url)
 
         # Même message dans tous les cas : on ne révèle pas si l'e-mail est déjà connu.
         flash(
@@ -1157,21 +1212,34 @@ def login():
                 "SELECT id, full_name, email, password_hash, is_verified FROM users WHERE LOWER(email) = ?",
                 (email,),
             ).fetchone()
-            if not user or not check_password_hash(user["password_hash"], password):
+
+            # --- Protection contre l'énumération de comptes par le temps de réponse ---
+            # Si l'e-mail n'existe pas, on vérifie quand même un hash "neutre" : le calcul
+            # (lent, volontairement) a toujours lieu, que le compte existe ou non. Sans
+            # cela, une adresse inconnue répondrait instantanément et une adresse connue
+            # attendrait le temps du hachage, ce qui permettrait de deviner, en chronométrant
+            # les réponses, quelles adresses sont inscrites — sans jamais connaître le mot
+            # de passe. Ne jamais remettre un simple "if not user or not check_password_hash(...)"
+            # ici : la paresse d'évaluation de Python sauterait l'appel pour un compte inexistant.
+            hash_to_check = user["password_hash"] if user else _DUMMY_PASSWORD_HASH
+            password_ok = check_password_hash(hash_to_check, password)
+
+            if not user or not password_ok:
                 flash("Adresse e-mail ou mot de passe incorrect.", "error")
                 return render_template("login.html", email=email, next_url=next_param)
 
             if not user["is_verified"]:
                 token = _generate_verify_token(user["email"])
                 verify_url = _build_verify_url(token)
-                sent, _err = send_verification_email(user["email"], user["full_name"], verify_url)
-                if sent:
-                    flash("Compte non vérifié. Un nouveau lien de confirmation vient de vous être envoyé par e-mail.", "error")
-                    return render_template("login.html", email=email, next_url=next_param)
                 if ALLOW_INLINE_VERIFY:
+                    sent, _err = send_verification_email(user["email"], user["full_name"], verify_url)
+                    if sent:
+                        flash("Compte non vérifié. Un nouveau lien de confirmation vient de vous être envoyé par e-mail.", "error")
+                        return render_template("login.html", email=email, next_url=next_param)
                     flash("Compte non vérifié et e-mail impossible à envoyer. Activez votre compte via le lien ci-dessous.", "error")
                     return render_template("login.html", email=email, verify_url=verify_url, next_url=next_param)
-                flash("Compte non vérifié et l'e-mail n'a pas pu être envoyé. Contactez-nous sur WhatsApp.", "error")
+                send_verification_email_async(user["email"], user["full_name"], verify_url)
+                flash("Compte non vérifié. Un nouveau lien de confirmation vient de vous être envoyé par e-mail.", "error")
                 return render_template("login.html", email=email, next_url=next_param)
 
             db.execute("UPDATE users SET last_seen = CURRENT_TIMESTAMP WHERE id = ?", (user["id"],))
