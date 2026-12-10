@@ -890,7 +890,7 @@ def _security_headers(resp):
     resp.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-        "script-src 'self'; frame-ancestors 'self'",
+        "script-src 'self' 'unsafe-inline'; frame-ancestors 'self'",
     )
     if IS_PRODUCTION:
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
