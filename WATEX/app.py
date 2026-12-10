@@ -137,7 +137,7 @@ else:
         )
 
 WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "+221771434837")
-CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@watex.sn")
+CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@watextelecom.com")
 ADMIN_NOTIFY_EMAIL = os.environ.get("ADMIN_NOTIFY_EMAIL", "").strip()
 if not ADMIN_NOTIFY_EMAIL:
     app.logger.warning(
@@ -170,7 +170,7 @@ SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD") or os.environ.get("MAIL_PASSWORD
 SMTP_FROM = (
     os.environ.get("SMTP_FROM")
     or os.environ.get("MAIL_DEFAULT_SENDER")
-    or (f"WATEX <{SMTP_USER}>" if SMTP_USER else "WATEX <no-reply@watex.sn>")
+    or (f"WATEX <{SMTP_USER}>" if SMTP_USER else "WATEX <no-reply@watextelecom.com>")
 )
 SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "0").strip().lower() in {"1", "true", "yes"}
 MAIL_PROVIDER = os.environ.get("MAIL_PROVIDER", "smtp").strip().lower()  # "smtp" ou "brevo"
