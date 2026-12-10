@@ -282,6 +282,8 @@ def _create_indexes(db):
             ON quotations(status);
         CREATE INDEX IF NOT EXISTS idx_quotations_user_id
             ON quotations(user_id);
+        CREATE INDEX IF NOT EXISTS idx_rate_limits_key_ts
+            ON rate_limits(key, ts);
         """
     )
 
@@ -424,6 +426,38 @@ def _seed_demo_products(db):
     )
 
 
+def _ensure_rate_limits_table(db, is_postgres):
+    """Crée la table rate_limits (idempotent) sur SQLite et PostgreSQL."""
+    primary_key = (
+        "BIGSERIAL PRIMARY KEY"
+        if is_postgres
+        else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    )
+    # On utilise une colonne "key" pour la clé logique, "ts" pour le timestamp.
+    # Pas besoin de PK technique sur PostgreSQL pour cette table très légère,
+    # mais une PK simplifie le DELETE côté SQLite.
+    if is_postgres:
+        db.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS rate_limits (
+                id BIGSERIAL PRIMARY KEY,
+                key TEXT NOT NULL,
+                ts DOUBLE PRECISION NOT NULL
+            )
+            """
+        )
+    else:
+        db.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS rate_limits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key TEXT NOT NULL,
+                ts REAL NOT NULL
+            )
+            """
+        )
+
+
 def init_db(path=None):
     """
     Crée les tables, applique les migrations et ajoute le catalogue de démo
@@ -477,6 +511,7 @@ def init_db(path=None):
         )
 
         _add_missing_columns(db, is_postgres)
+        _ensure_rate_limits_table(db, is_postgres)
 
         # Corrections de catégories historiques, sans effet si déjà corrigées.
         db.execute(

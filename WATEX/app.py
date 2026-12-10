@@ -54,24 +54,42 @@ app = Flask(
     static_folder=str(BASE_DIR / "static"),
 )
 
-# Derrière le proxy Render : bonnes IP clientes + liens https corrects
-if IS_PRODUCTION:
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+# --- ProxyFix configurable (M-5) ---------------------------------------------
+# Derrière un reverse proxy (Render, Nginx, Cloudflare…), request.remote_addr
+# renvoie l'IP du proxy et non celle du client. Sans ProxyFix, TOUS les rate
+# limits partagent la même IP → un attaquant peut bloquer tous les visiteurs.
+# PROXY_COUNT = nombre de proxys devant l'app (0 = aucun, 1 = Render/Nginx simple).
+PROXY_COUNT = int(os.environ.get("PROXY_COUNT", "1" if IS_PRODUCTION else "0"))
+if PROXY_COUNT > 0:
+    app.wsgi_app = ProxyFix(
+        app.wsgi_app,
+        x_for=PROXY_COUNT,
+        x_proto=PROXY_COUNT,
+        x_host=PROXY_COUNT,
+    )
 
 # --- Sécurité des sessions ---------------------------------------------------
+# SECRET_KEY signe les sessions et les tokens (vérification e-mail, reset mdp).
+# En production, une clé aléatoire à chaque démarrage invaliderait toutes les
+# sessions à chaque redéploiement → on EXIGE une clé stable en prod.
 _secret = os.environ.get("SECRET_KEY")
 if not _secret:
+    if IS_PRODUCTION:
+        raise RuntimeError(
+            "SECRET_KEY est obligatoire en production. "
+            "Générez-la avec : python -c \"import secrets; print(secrets.token_hex(32))\""
+        )
     _secret = secrets.token_hex(32)
     app.logger.warning(
-        "SECRET_KEY absente : clé aléatoire générée. Les sessions seront invalidées à chaque "
-        "redémarrage et ne fonctionneront pas avec plusieurs workers. Définissez SECRET_KEY."
+        "SECRET_KEY absente : clé aléatoire générée (DEV uniquement). "
+        "En production, définissez SECRET_KEY."
     )
 app.secret_key = _secret
 
 app.config.update(
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=IS_PRODUCTION,
+    SESSION_COOKIE_HTTPONLY=True,        # cookie inaccessible au JS (anti-XSS)
+    SESSION_COOKIE_SAMESITE="Lax",       # anti-CSRF sur les navigations cross-site
+    SESSION_COOKIE_SECURE=IS_PRODUCTION, # cookie uniquement en HTTPS
     PERMANENT_SESSION_LIFETIME=timedelta(days=7),
     MAX_CONTENT_LENGTH=6 * 1024 * 1024,  # 6 Mo max par requête (photos produits)
 )
@@ -80,7 +98,7 @@ UPLOAD_DIR = BASE_DIR / "static" / "img" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
-# --- Administration ----------------------------------------------------------
+# --- Administration (H-2) ----------------------------------------------------
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME") or os.environ.get("ADMIN_USER") or "admin"
 
 # Adresse secrète de connexion admin. Définissez ADMIN_LOGIN_PATH sur Render
@@ -93,15 +111,30 @@ if IS_PRODUCTION and not _login_path_env:
         "Définissez ADMIN_LOGIN_PATH sur Render."
     )
 
-ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "")
-# Aucun mot de passe par défaut en production : l'admin reste fermé tant qu'il n'est pas configuré.
-ADMIN_PASSWORD = (
-    os.environ.get("ADMIN_PASSWORD")
-    or os.environ.get("ADMIN_PASS")
-    or ("" if IS_PRODUCTION else "watex2026")
-)
-if IS_PRODUCTION and not ADMIN_PASSWORD and not ADMIN_PASSWORD_HASH:
-    app.logger.warning("ADMIN_PASSWORD / ADMIN_PASSWORD_HASH non définis : l'espace admin est désactivé.")
+ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "").strip()
+
+# En production, on EXIGE un hash. Pas de mot de passe en clair, pas de fallback.
+# Un mot de passe en clair dans les variables Render peut fuiter (logs, exports,
+# backups). Et un fallback du type "watex2026" ouvrirait l'admin en cas d'erreur
+# de configuration (FLASK_ENV oublié) → compromission totale.
+if IS_PRODUCTION:
+    if not ADMIN_PASSWORD_HASH:
+        raise RuntimeError(
+            "ADMIN_PASSWORD_HASH est obligatoire en production. "
+            "Générez-le avec : python -c \"from werkzeug.security import generate_password_hash; "
+            "print(generate_password_hash('VotreMotDePasseFort'))\""
+        )
+    if not ADMIN_PASSWORD_HASH.startswith(("pbkdf2:", "scrypt:", "argon2:")):
+        raise RuntimeError("ADMIN_PASSWORD_HASH doit être un hash Werkzeug valide.")
+    ADMIN_PASSWORD = ""  # jamais utilisé en prod
+else:
+    # DEV UNIQUEMENT : mot de passe en clair toléré pour le confort local.
+    ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD") or os.environ.get("ADMIN_PASS") or ""
+    if not ADMIN_PASSWORD and not ADMIN_PASSWORD_HASH:
+        app.logger.warning(
+            "DEV : ni ADMIN_PASSWORD ni ADMIN_PASSWORD_HASH définis → espace admin fermé. "
+            "Définissez ADMIN_PASSWORD pour tester en local."
+        )
 
 WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "+221771434837")
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@watex.sn")
@@ -219,11 +252,20 @@ _DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_hex(16))
 # À définir dans les variables d'environnement (Render > Environment).
 FORMSPREE_ENDPOINT = os.environ.get("FORMSPREE_ENDPOINT", "").strip()
 
+# --- Nettoyage périodique du rate limit (H-1) --------------------------------
+# La table rate_limits ne doit pas grossir indéfiniment : on supprime les
+# entrées de plus de 24h toutes les 5 minutes. Le seuil est volontairement
+# large : aucune fenêtre de rate limit ne dépasse 1h.
+_RATE_CLEAN_INTERVAL = 300  # secondes
+_rate_last_clean = 0.0
+
 
 # ==============================================================================
 # OUTILS
 # ==============================================================================
 def ensure_db_initialized():
+    """Initialise la base une seule fois (thread-safe).
+    Compatible avec les deux signatures possibles de init_db() (avec ou sans path)."""
     global _DB_INITIALIZED
     if _DB_INITIALIZED:
         return
@@ -243,22 +285,39 @@ def ensure_db_initialized():
             app.logger.error(f"Erreur d'initialisation de la base : {e}")
 
 
-_RATE_BUCKETS: dict = defaultdict(deque)
-
-
+# --- Rate limiting persistant (H-1) ------------------------------------------
 def _rate_limited(key: str, limit: int, window_seconds: int) -> bool:
-    """Limiteur simple en mémoire (par processus). Retourne True si la limite est dépassée."""
+    """Limiteur PERSISTANT en base : fonctionne avec plusieurs workers.
+
+    L'ancienne version utilisait un dict en mémoire → chaque worker avait son
+    propre compteur, ce qui multipliait la limite effective par le nombre de
+    workers. Ici, la table rate_limits est partagée entre tous les processus.
+
+    Nettoie périodiquement les vieilles entrées pour éviter la croissance infinie.
+    """
+    global _rate_last_clean
     now = time.time()
-    if len(_RATE_BUCKETS) > 5000:
-        for k in [k for k, v in _RATE_BUCKETS.items() if not v]:
-            _RATE_BUCKETS.pop(k, None)
-    bucket = _RATE_BUCKETS[key]
-    while bucket and now - bucket[0] > window_seconds:
-        bucket.popleft()
-    if len(bucket) >= limit:
-        return True
-    bucket.append(now)
-    return False
+    cutoff = now - window_seconds
+    db = get_db()
+    try:
+        # Nettoyage périodique (tous les 5 min) des entrées >24h
+        if now - _rate_last_clean > _RATE_CLEAN_INTERVAL:
+            db.execute("DELETE FROM rate_limits WHERE ts < ?", (now - 86400,))
+            db.commit()
+            _rate_last_clean = now
+
+        row = db.execute(
+            "SELECT COUNT(*) AS n FROM rate_limits WHERE key = ? AND ts >= ?",
+            (key, cutoff),
+        ).fetchone()
+        if (row["n"] if row else 0) >= limit:
+            db.commit()
+            return True
+        db.execute("INSERT INTO rate_limits (key, ts) VALUES (?, ?)", (key, now))
+        db.commit()
+        return False
+    finally:
+        db.close()
 
 
 def _client_ip() -> str:
@@ -274,7 +333,36 @@ def _clean_line(value, max_len: int) -> str:
     return re.sub(r"[\r\n\t]+", " ", (value or "")).strip()[:max_len]
 
 
+def _mask_email(email: str) -> str:
+    """Masque un email pour les logs (M-2). Ex. jean@exemple.com -> j***@exemple.com.
+
+    Les logs Render sont exportés vers des tiers (Datadog, Papertrail…).
+    On évite d'y écrire des PII en clair.
+    """
+    if not email or "@" not in email:
+        return "***"
+    local, domain = email.split("@", 1)
+    if not local:
+        return "***@" + domain
+    return f"{local[0]}***@{domain}"
+
+
+def _mask_ip(ip: str) -> str:
+    """Tronque l'IP pour limiter la conservation de PII (M-2).
+    On garde le /24 (utile pour la sécurité) mais pas l'adresse complète."""
+    if not ip or ip == "?":
+        return "?"
+    if ":" in ip:  # IPv6
+        parts = ip.split(":")
+        return ":".join(parts[:3]) + ":…"
+    parts = ip.split(".")
+    if len(parts) == 4:
+        return f"{parts[0]}.{parts[1]}.{parts[2]}.xxx"
+    return ip
+
+
 def _safe_referrer() -> str:
+    """Retourne le Referer uniquement s'il pointe vers le même host (anti-open-redirect)."""
     ref = request.referrer
     if ref and urllib.parse.urlparse(ref).netloc == request.host:
         return ref
@@ -282,6 +370,7 @@ def _safe_referrer() -> str:
 
 
 def _parse_timestamp(value):
+    """Parse un timestamp SQLite (str) ou PostgreSQL (datetime) en datetime UTC."""
     if not value:
         return None
     if isinstance(value, datetime):
@@ -298,6 +387,7 @@ def _parse_timestamp(value):
 
 
 def _is_user_online(last_seen_value) -> bool:
+    """Un utilisateur est considéré en ligne s'il a une activité dans les 15 dernières minutes."""
     dt = _parse_timestamp(last_seen_value)
     if not dt:
         return False
@@ -309,7 +399,8 @@ def _allowed_file(filename: str) -> bool:
 
 
 def _looks_like_image(stream, ext: str) -> bool:
-    """Vérifie la signature réelle du fichier (pas seulement l'extension)."""
+    """Vérifie la signature réelle du fichier (pas seulement l'extension).
+    Empêche l'upload d'un .php renommé en .jpg."""
     head = stream.read(16)
     stream.seek(0)
     if ext in ("jpg", "jpeg"):
@@ -324,6 +415,8 @@ def _looks_like_image(stream, ext: str) -> bool:
 
 
 def _save_uploaded_image(file_storage) -> str | None:
+    """Sauvegarde une image uploadée après vérification de sa signature réelle.
+    Retourne le chemin relatif (uploads/xxx.jpg) ou None si invalide."""
     if not file_storage or not file_storage.filename:
         return None
     if not _allowed_file(file_storage.filename):
@@ -354,7 +447,9 @@ def _delete_uploaded_image_if_unused(db, image_rel: str):
 
 
 def _csv_safe(value) -> str:
-    """Neutralise l'injection de formules quand le CSV est ouvert dans Excel."""
+    """Neutralise l'injection de formules quand le CSV est ouvert dans Excel.
+    Sans cela, un champ commençant par =, +, -, @ peut exécuter une commande
+    sur le poste de l'admin qui ouvre l'export."""
     text = "" if value is None else str(value)
     if text and text[0] in "=+-@\t\r":
         return "'" + text
@@ -362,6 +457,8 @@ def _csv_safe(value) -> str:
 
 
 def _clean_next(raw: str | None) -> str:
+    """Valide un paramètre ?next= pour éviter l'open-redirect.
+    Accepte uniquement les chemins relatifs commençant par / et non //."""
     candidate = (raw or "").strip()
     if candidate.startswith("/") and not candidate.startswith("//") and "\\" not in candidate:
         return candidate
@@ -373,6 +470,7 @@ def _safe_next_url(raw_next: str | None) -> str:
 
 
 def _serializer(salt: str) -> URLSafeTimedSerializer:
+    """Signe/vérifie les tokens (email, reset) avec la SECRET_KEY."""
     return URLSafeTimedSerializer(app.secret_key, salt=salt)
 
 
@@ -408,6 +506,8 @@ _CAT_CACHE = {"ts": 0.0, "data": None}
 
 
 def get_active_categories():
+    """Retourne les catégories qui contiennent au moins un produit.
+    Cache 60s pour éviter une requête SQL à chaque page."""
     now = time.time()
     if _CAT_CACHE["data"] is not None and now - _CAT_CACHE["ts"] < 60:
         return _CAT_CACHE["data"]
@@ -533,7 +633,8 @@ def _send_async(to_email: str, subject: str, text_body: str, html_body: str | No
         try:
             _send_email(to_email, subject, text_body, html_body)
         except Exception as exc:
-            app.logger.error(f"Échec envoi e-mail vers {to_email} ({subject}) : {exc}")
+            # M-2 : email masqué dans le log
+            app.logger.error(f"Échec envoi e-mail vers {_mask_email(to_email)} ({subject}) : {exc}")
 
     threading.Thread(target=_job, daemon=True).start()
 
@@ -586,7 +687,7 @@ def send_verification_email(to_email: str, full_name: str, verify_url: str) -> t
         _send_email(to_email, subject, text_body, html_body)
         return True, ""
     except Exception as exc:
-        app.logger.error(f"Échec envoi e-mail vers {to_email} : {exc}")
+        app.logger.error(f"Échec envoi e-mail vers {_mask_email(to_email)} : {exc}")
         return False, str(exc)
 
 
@@ -707,7 +808,8 @@ def _load_reset_token(token: str) -> dict | None:
 # ADMIN : OUTILS
 # ==============================================================================
 def admin_required(fn):
-    """Non-admin : réponse 404 (la page semble ne pas exister)."""
+    """Non-admin : réponse 404 (la page semble ne pas exister).
+    On préfère 404 à 403 pour ne pas révéler l'existence de l'espace admin."""
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if not session.get("is_admin"):
@@ -717,6 +819,8 @@ def admin_required(fn):
 
 
 def _verify_admin_password(password: str) -> bool:
+    """Vérifie le mot de passe admin. Priorité au hash (prod).
+    En dev, compare_digest protège contre les attaques temporelles."""
     if ADMIN_PASSWORD_HASH:
         return check_password_hash(ADMIN_PASSWORD_HASH, password)
     if not ADMIN_PASSWORD:
@@ -741,7 +845,8 @@ def _before_request():
         sent_token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
         expected = session.get("csrf_token")
         if not sent_token or not expected or not secrets.compare_digest(sent_token, expected):
-            # Pour une API JSON, on répond en JSON plutôt que de rediriger.
+            # Pour une API JSON, on répond en JSON plutôt que de rediriger
+            # (sinon le fetch() reçoit du HTML et plante sur res.json()).
             if request.path.startswith("/api/"):
                 return jsonify({"ok": False, "error": "Jeton de sécurité invalide ou expiré."}), 403
             flash("Session ou jeton de sécurité expiré. Veuillez réessayer.", "error")
@@ -762,7 +867,7 @@ def _before_request():
                 (user_id,),
             ).fetchone()
             if row and row["is_verified"]:
-                g.current_user = dict(row)
+                g.current_user = dict(row) if not isinstance(row, dict) else row
                 last = _parse_timestamp(row["last_seen"])
                 if not last or (datetime.now(timezone.utc) - last) > timedelta(seconds=60):
                     db.execute("UPDATE users SET last_seen = CURRENT_TIMESTAMP WHERE id = ?", (user_id,))
@@ -782,7 +887,11 @@ def _security_headers(resp):
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     # Défense en profondeur contre un XSS qui aurait échappé à l'échappement Jinja2 :
     # aucun script externe n'est autorisé, et le site n'en charge aucun.
-    resp.headers.setdefault("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; frame-ancestors 'self'")
+    resp.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "script-src 'self'; frame-ancestors 'self'",
+    )
     if IS_PRODUCTION:
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     path = request.path
@@ -790,7 +899,7 @@ def _security_headers(resp):
         path.startswith("/admin")
         or path == ADMIN_LOGIN_PATH
         or path in {"/login", "/register"}
-        or path.startswith(("/reinitialiser", "/devis/merci"))
+        or path.startswith(("/reinitialiser", "/devis/merci", "/verify-email"))
     ):
         resp.headers["Cache-Control"] = "no-store"
     if path.startswith("/admin") or path == ADMIN_LOGIN_PATH:
@@ -800,6 +909,9 @@ def _security_headers(resp):
 
 @app.errorhandler(413)
 def _too_large(_e):
+    # M-1 : réponse JSON pour les API (sinon le fetch() plante sur du HTML).
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False, "error": "Fichier trop volumineux (6 Mo maximum)."}), 413
     flash("Fichier trop volumineux (6 Mo maximum).", "error")
     return redirect(url_for("admin_dashboard") if session.get("is_admin") else url_for("index"))
 
@@ -966,7 +1078,7 @@ def api_contact():
 
     # Honeypot : si le champ caché est rempli, on fait semblant d'accepter (anti-robot).
     if (data.get("website") or data.get("website_url_check") or "").strip():
-        app.logger.warning(f"Robot bloqué (contact) : IP={_client_ip()}")
+        app.logger.warning(f"Robot bloqué (contact) : IP={_mask_ip(_client_ip())}")
         return jsonify({"ok": True, "message": "Message envoyé."}), 200
 
     if not name or not email or not message:
@@ -996,7 +1108,8 @@ def api_contact():
     if resp.status_code in (200, 201, 202):
         return jsonify({"ok": True, "message": "Message envoyé."}), 200
 
-    app.logger.error(f"Formspree HTTP {resp.status_code} : {resp.text[:300]}")
+    # M-2 : on ne logge PAS le body Formspree (peut contenir des PII)
+    app.logger.error(f"Formspree HTTP {resp.status_code} (message rejeté).")
     return jsonify({"ok": False, "error": "Erreur côté service de contact."}), 502
 
 
@@ -1066,7 +1179,7 @@ def quote():
     if is_post:
         # 1. Piège anti-robot : si le champ caché est rempli, on fait semblant d'accepter.
         if request.form.get("website_url_check", "").strip() or request.form.get("website", "").strip():
-            app.logger.warning(f"Robot bloqué par le honeypot : IP={_client_ip()}")
+            app.logger.warning(f"Robot bloqué par le honeypot (devis) : IP={_mask_ip(_client_ip())}")
             flash("Votre demande de cotation a été transmise avec succès.", "success")
             return redirect(url_for("quote"))
 
@@ -1159,7 +1272,7 @@ def register():
 
     if request.method == "POST":
         if request.form.get("website_url_check", "").strip() or request.form.get("website", "").strip():
-            app.logger.warning(f"Robot bloqué (inscription) : IP={_client_ip()}")
+            app.logger.warning(f"Robot bloqué (inscription) : IP={_mask_ip(_client_ip())}")
             return redirect(url_for("login"))
 
         if _rate_limited(f"register:{_client_ip()}", 6, 3600):
@@ -1448,10 +1561,15 @@ def admin_login():
             session.permanent = True
             session["is_admin"] = True
             session["admin_user"] = username
+            # L-3 : log des connexions admin réussies (email masqué, IP tronquée)
+            app.logger.info(
+                f"Admin login OK — user={username} ip={_mask_ip(_client_ip())} ua={request.user_agent.string[:120]}"
+            )
             flash("Connexion administrateur réussie.", "success")
             raw_next = request.args.get("next", "")
             next_url = raw_next if _clean_next(raw_next).startswith("/admin") else url_for("admin_dashboard")
             return redirect(next_url)
+        app.logger.warning(f"Admin login FAIL — ip={_mask_ip(_client_ip())}")
         flash("Identifiant ou mot de passe administrateur invalide.", "error")
     return _render_admin_login()
 

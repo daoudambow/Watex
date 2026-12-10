@@ -84,6 +84,20 @@
     </div>
   </div>
 </section>
+
+{# M-3 : fallback si JavaScript désactivé #}
+<noscript>
+  <div class="container" style="padding: 0 0 40px;">
+    <div class="notice success" style="margin-top:0;">
+      Le formulaire interactif nécessite JavaScript.
+      Écrivez-nous directement à
+      <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>
+      {% if whatsapp_number %}
+        ou sur <a href="https://wa.me/{{ whatsapp_number|replace('+','')|replace(' ','') }}" target="_blank" rel="noopener">WhatsApp</a>
+      {% endif %}.
+    </div>
+  </div>
+</noscript>
 {% endblock %}
 
 {% block extra_scripts %}
