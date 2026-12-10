@@ -974,7 +974,9 @@ def healthz():
         app.logger.error(f"healthz : {exc}")
         return jsonify({"status": "error"}), 500
 
-
+@app.get("/google1ad3075757cd0530.html")
+def google_verif():
+    return render_template("google1ad3075757cd0530.html")
 @app.get("/robots.txt")
 def robots_txt():
     """robots.txt dynamique : le sitemap doit pointer vers l'URL absolue."""
