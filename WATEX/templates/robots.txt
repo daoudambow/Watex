@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /register
+Disallow: /verify-email
+Disallow: /reinitialiser-mot-de-passe
+Disallow: /devis/merci
+Disallow: /api
+
+Sitemap: {{ base_url }}/sitemap.xml

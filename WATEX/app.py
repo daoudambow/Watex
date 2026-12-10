@@ -833,7 +833,7 @@ def _verify_admin_password(password: str) -> bool:
 # ==============================================================================
 @app.before_request
 def _before_request():
-    if request.endpoint in {"static", "healthz", "robots_txt"}:
+    if request.endpoint in {"static", "healthz", "robots_txt", "sitemap_xml"}:
         return None
 
     ensure_db_initialized()
@@ -977,9 +977,22 @@ def healthz():
 
 @app.get("/robots.txt")
 def robots_txt():
-    # Ne jamais citer l'adresse secrète de connexion admin ici.
-    body = "User-agent: *\nDisallow: /admin\nDisallow: /login\nDisallow: /register\n"
-    return Response(body, mimetype="text/plain")
+    """robots.txt dynamique : le sitemap doit pointer vers l'URL absolue."""
+    return (
+        render_template("robots.txt", base_url=APP_BASE_URL),
+        200,
+        {"Content-Type": "text/plain; charset=utf-8"},
+    )
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    """Sitemap XML pour Google/Bing."""
+    return (
+        render_template("sitemap.xml", base_url=APP_BASE_URL),
+        200,
+        {"Content-Type": "application/xml; charset=utf-8"},
+    )
 
 
 @app.get("/")
