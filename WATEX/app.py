@@ -12,6 +12,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import requests
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
@@ -38,6 +39,38 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import get_db, init_db
+FORMSPREE_ENDPOINT = os.environ.get("FORMSPREE_ENDPOINT", "https://formspree.io/f/mljngkld")
+
+@app.post("/api/contact")
+def api_contact():
+    data = request.get_json(silent=True) or request.form
+    name = (data.get("name") or "").strip()
+    email = (data.get("email") or "").strip()
+    phone = (data.get("phone") or "").strip()
+    subject = (data.get("subject") or "Nouveau message WATEX").strip()
+    message = (data.get("message") or "").strip()
+
+    if not name or not email or not message:
+        return jsonify({"ok": False, "error": "Champs obligatoires manquants."}), 400
+
+    try:
+        resp = requests.post(
+            FORMSPREE_ENDPOINT,
+            json={
+                "name": name,
+                "email": email,
+                "phone": phone,
+                "_subject": f"[WATEX] {subject}",
+                "message": message,
+            },
+            headers={"Accept": "application/json"},
+            timeout=10,
+        )
+        if resp.status_code in (200, 201, 202):
+            return jsonify({"ok": True, "message": "Message envoyé."}), 200
+        return jsonify({"ok": False, "error": "Erreur d'envoi."}), 502
+    except requests.RequestException:
+        return jsonify({"ok": False, "error": "Erreur de connexion."}), 502
 
 # ==============================================================================
 # CONFIGURATION
