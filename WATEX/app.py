@@ -1,4 +1,4 @@
-Copiez **uniquement** le contenu du bloc ci-dessous, de `import csv` jusqu'à la dernière ligne `app.run(...)`. Avant de coller, faites `Ctrl+A` puis `Suppr` dans `app.py` pour repartir d'un fichier vide. Je n'ai rien écrit après le bloc, pour que rien d'autre ne soit copié par erreur.
+
 
 ```python
 import csv
@@ -26,6 +26,7 @@ from dotenv import load_dotenv
 from flask import (
     Flask,
     Response,
+    abort,
     flash,
     g,
     jsonify,
@@ -83,6 +84,17 @@ ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
 # --- Administration ----------------------------------------------------------
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME") or os.environ.get("ADMIN_USER") or "admin"
+
+# Adresse secrète de connexion admin. Définissez ADMIN_LOGIN_PATH sur Render
+# (ex. : wtx-k7x2-gestion) pour qu'elle n'apparaisse pas dans le code.
+_login_path_env = os.environ.get("ADMIN_LOGIN_PATH", "").strip().strip("/")
+ADMIN_LOGIN_PATH = "/" + (_login_path_env or "wtx-acces-prive")
+if IS_PRODUCTION and not _login_path_env:
+    app.logger.warning(
+        "ADMIN_LOGIN_PATH non défini : l'adresse par défaut (visible dans le code) est utilisée. "
+        "Définissez ADMIN_LOGIN_PATH sur Render."
+    )
+
 ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "")
 # Aucun mot de passe par défaut en production : l'admin reste fermé tant qu'il n'est pas configuré.
 ADMIN_PASSWORD = (
@@ -99,7 +111,7 @@ ADMIN_NOTIFY_EMAIL = os.environ.get("ADMIN_NOTIFY_EMAIL", "").strip()
 if not ADMIN_NOTIFY_EMAIL:
     app.logger.warning(
         "ADMIN_NOTIFY_EMAIL non défini : vous ne serez PAS prévenu par e-mail des nouvelles demandes "
-        "(elles restent visibles dans /admin)."
+        "(elles restent visibles dans l'espace admin)."
     )
 
 # --- Informations légales / confiance (à renseigner dans les variables Render) -
@@ -662,10 +674,11 @@ def _load_reset_token(token: str) -> dict | None:
 # ADMIN : OUTILS
 # ==============================================================================
 def admin_required(fn):
+    """Non-admin : réponse 404 (la page semble ne pas exister)."""
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if not session.get("is_admin"):
-            return redirect(url_for("admin_login", next=request.path))
+            abort(404)
         return fn(*args, **kwargs)
     return wrapper
 
@@ -734,9 +747,14 @@ def _security_headers(resp):
     if IS_PRODUCTION:
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     path = request.path
-    if path.startswith("/admin") or path in {"/login", "/register"} or path.startswith(("/reinitialiser", "/devis/merci")):
+    if (
+        path.startswith("/admin")
+        or path == ADMIN_LOGIN_PATH
+        or path in {"/login", "/register"}
+        or path.startswith(("/reinitialiser", "/devis/merci"))
+    ):
         resp.headers["Cache-Control"] = "no-store"
-    if path.startswith("/admin"):
+    if path.startswith("/admin") or path == ADMIN_LOGIN_PATH:
         resp.headers["X-Robots-Tag"] = "noindex, nofollow"
     return resp
 
@@ -745,6 +763,18 @@ def _security_headers(resp):
 def _too_large(_e):
     flash("Fichier trop volumineux (6 Mo maximum).", "error")
     return redirect(url_for("admin_dashboard") if session.get("is_admin") else url_for("index"))
+
+
+@app.errorhandler(404)
+def _page_not_found(_e):
+    return (
+        "<!DOCTYPE html><html lang='fr'><head><meta charset='UTF-8'><title>Page introuvable</title>"
+        "<style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;"
+        "height:100vh;margin:0;background:#f8fafc;color:#0f172a;text-align:center}"
+        "a{color:#0284c7;font-weight:bold;text-decoration:none}</style></head>"
+        "<body><div><h1>404</h1><p>Cette page n'existe pas.</p><a href='/'>Retour à l'accueil</a></div></body></html>",
+        404,
+    )
 
 
 @app.context_processor
@@ -782,6 +812,7 @@ def healthz():
 
 @app.get("/robots.txt")
 def robots_txt():
+    # Ne jamais citer l'adresse secrète de connexion admin ici.
     body = "User-agent: *\nDisallow: /admin\nDisallow: /login\nDisallow: /register\n"
     return Response(body, mimetype="text/plain")
 
@@ -1257,7 +1288,9 @@ def _render_admin_login(status: int = 200):
     )
 
 
-@app.route("/admin/login", methods=["GET", "POST"])
+# Adresse de connexion secrète (variable ADMIN_LOGIN_PATH). L'ancienne adresse
+# /admin/login n'existe plus : elle renvoie la page 404.
+@app.route(ADMIN_LOGIN_PATH, methods=["GET", "POST"], endpoint="admin_login")
 def admin_login():
     if session.get("is_admin"):
         return redirect(url_for("admin_dashboard"))
@@ -1289,7 +1322,7 @@ def admin_logout():
     session.clear()
     session["csrf_token"] = secrets.token_hex(24)
     flash("Session administrateur fermée.", "success")
-    return redirect(url_for("admin_login"))
+    return redirect(url_for("index"))
 
 
 @app.get("/admin", endpoint="admin")
@@ -1523,3 +1556,4 @@ if __name__ == "__main__":
     ensure_db_initialized()
     port = int(os.environ.get("PORT", "5000"))
     app.run(host="0.0.0.0", port=port, debug=os.environ.get("FLASK_DEBUG", "0") == "1")
+```
