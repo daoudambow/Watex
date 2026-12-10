@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}Contact — WATEX{% endblock %}
+{% block meta_description %}Contactez WATEX à Dakar : matériel réseau, fibre optique et télécom B2B. Réponse sous {{ quote_sla }}. WhatsApp et e-mail directs.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Contact</span>
+    <h1>Parlons de votre projet</h1>
+    <p>Une question, un besoin d'équipement, une demande de proforma ? Écrivez-nous — réponse sous {{ quote_sla }}.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="form-layout">
+
+      <div class="form-intro">
+        <h2>Nos coordonnées</h2>
+        <p>Nous répondons en priorité par WhatsApp et par e-mail. Vous pouvez aussi utiliser le formulaire ci-contre.</p>
+
+        <div class="info-panel">
+          <ul>
+            {% if contact_email %}
+              <li>E-mail : <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></li>
+            {% endif %}
+            {% if whatsapp_number %}
+              <li>WhatsApp : <a href="https://wa.me/{{ whatsapp_number|replace('+','')|replace(' ','') }}" target="_blank" rel="noopener">{{ whatsapp_number }}</a></li>
+            {% endif %}
+            {% if company.address %}<li>Adresse : {{ company.address }}</li>{% endif %}
+            {% if company.hours %}<li>Horaires : {{ company.hours }}</li>{% endif %}
+          </ul>
+        </div>
+
+        <div class="wa-box" style="margin-top:22px;">
+          <strong>Besoin urgent ?</strong>
+          <p>Stock Dakar disponible sous 24 h — contactez-nous directement sur WhatsApp.</p>
+          {% if whatsapp_number %}
+            <a href="https://wa.me/{{ whatsapp_number|replace('+','')|replace(' ','') }}?text=Bonjour%20WATEX%2C%20je%20souhaite%20un%20devis." target="_blank" rel="noopener">💬 Discuter sur WhatsApp</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <form id="contact-form" class="quote-form" novalidate>
+        <!-- Honeypot anti-robot : invisible pour l'utilisateur -->
+        <div class="hp-field" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">
+          <label for="website">Ne pas remplir ce champ</label>
+          <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+
+        <div class="form-row">
+          <label for="name">Nom complet *
+            <input type="text" id="name" name="name" required maxlength="120" autocomplete="name" placeholder="Awa Diop">
+          </label>
+          <label for="email">E-mail *
+            <input type="email" id="email" name="email" required maxlength="160" autocomplete="email" placeholder="vous@entreprise.sn">
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label for="phone">Téléphone
+            <input type="tel" id="phone" name="phone" maxlength="40" autocomplete="tel" placeholder="+221 77 000 00 00">
+          </label>
+          <label for="subject">Sujet
+            <input type="text" id="subject" name="subject" maxlength="150" placeholder="Ex. : Switch PoE+ 24 ports">
+          </label>
+        </div>
+
+        <label for="message">Message *
+          <textarea id="message" name="message" rows="6" required maxlength="5000" placeholder="Décrivez votre besoin (équipements, quantités, délai…)."></textarea>
+        </label>
+
+        <p class="form-status" id="contact-status" role="status" aria-live="polite"></p>
+
+        <button type="submit" id="contact-submit" class="btn primary full">Envoyer le message</button>
+
+        <p class="small-note" style="margin-top:14px;">
+          En envoyant ce message, vous acceptez notre
+          <a href="{{ url_for('confidentialite') }}">politique de confidentialité</a>.
+        </p>
+      </form>
+
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  const form     = document.getElementById("contact-form");
+  const btn      = document.getElementById("contact-submit");
+  const statusEl = document.getElementById("contact-status");
+  const token    = document.querySelector('meta[name="csrf-token"]')?.content || "";
+  if (!form) return;
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text || "";
+    statusEl.className = "form-status" + (kind ? " " + kind : "");
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    btn.disabled = true;
+    setStatus("Envoi en cours…", "");
+
+    const data = Object.fromEntries(new FormData(form).entries());
+
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": token,
+        },
+        body: JSON.stringify(data),
+      });
+
+      let payload = {};
+      try { payload = await res.json(); } catch (_) {}
+
+      if (res.ok && payload.ok) {
+        setStatus(payload.message || "Message envoyé. Merci !", "success");
+        form.reset();
+      } else {
+        setStatus(payload.error || "Une erreur est survenue. Réessayez.", "error");
+      }
+    } catch (err) {
+      setStatus("Service injoignable. Réessayez ou écrivez-nous sur WhatsApp.", "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}

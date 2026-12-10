@@ -858,6 +858,7 @@ h1, h2, h3, p {
   .brand-bar .container { justify-content: center; }
   .wa-float { padding: 10px 14px; font-size: 13px; }
 }
+
 /* ==========================================================================
    ESPACE ADMIN PROFESSIONNEL (Dashboard & SaaS UI)
    ========================================================================== */
@@ -1117,4 +1118,24 @@ table.admin-table tbody tr:hover {
 .btn-export:hover {
   background: #16a34a !important;
   color: #ffffff !important;
+}
+
+/* ==========================================================================
+   Formulaire de contact (page /contact)
+   ========================================================================== */
+.form-status {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 12px;
+  min-height: 1.2em;
+}
+.form-status.success { color: #12633b; }
+.form-status.error   { color: #a12b24; }
+
+.quote-form .hp-field { display: none !important; }
+
+.quote-form button[disabled] {
+  opacity: .65;
+  cursor: not-allowed;
+  transform: none !important;
 }

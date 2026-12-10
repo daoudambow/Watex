@@ -39,38 +39,6 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import get_db, init_db
-FORMSPREE_ENDPOINT = os.environ.get("FORMSPREE_ENDPOINT", "https://formspree.io/f/mljngkld")
-
-@app.post("/api/contact")
-def api_contact():
-    data = request.get_json(silent=True) or request.form
-    name = (data.get("name") or "").strip()
-    email = (data.get("email") or "").strip()
-    phone = (data.get("phone") or "").strip()
-    subject = (data.get("subject") or "Nouveau message WATEX").strip()
-    message = (data.get("message") or "").strip()
-
-    if not name or not email or not message:
-        return jsonify({"ok": False, "error": "Champs obligatoires manquants."}), 400
-
-    try:
-        resp = requests.post(
-            FORMSPREE_ENDPOINT,
-            json={
-                "name": name,
-                "email": email,
-                "phone": phone,
-                "_subject": f"[WATEX] {subject}",
-                "message": message,
-            },
-            headers={"Accept": "application/json"},
-            timeout=10,
-        )
-        if resp.status_code in (200, 201, 202):
-            return jsonify({"ok": True, "message": "Message envoyé."}), 200
-        return jsonify({"ok": False, "error": "Erreur d'envoi."}), 502
-    except requests.RequestException:
-        return jsonify({"ok": False, "error": "Erreur de connexion."}), 502
 
 # ==============================================================================
 # CONFIGURATION
@@ -245,6 +213,11 @@ _DB_INIT_LOCK = threading.Lock()
 # temps du calcul du hash : cet écart permet de deviner, à distance, quelles adresses
 # sont inscrites, simplement en chronométrant les réponses.
 _DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_hex(16))
+
+# --- API contact (Formspree) -------------------------------------------------
+# Endpoint Formspree, ex. https://formspree.io/f/xxxxxxx
+# À définir dans les variables d'environnement (Render > Environment).
+FORMSPREE_ENDPOINT = os.environ.get("FORMSPREE_ENDPOINT", "").strip()
 
 
 # ==============================================================================
@@ -768,6 +741,9 @@ def _before_request():
         sent_token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
         expected = session.get("csrf_token")
         if not sent_token or not expected or not secrets.compare_digest(sent_token, expected):
+            # Pour une API JSON, on répond en JSON plutôt que de rediriger.
+            if request.path.startswith("/api/"):
+                return jsonify({"ok": False, "error": "Jeton de sécurité invalide ou expiré."}), 403
             flash("Session ou jeton de sécurité expiré. Veuillez réessayer.", "error")
             return redirect(_safe_referrer())
 
@@ -957,6 +933,71 @@ def mentions_legales():
 @app.get("/confidentialite")
 def confidentialite():
     return render_template("legal.html", page="confidentialite")
+
+
+@app.get("/contact")
+def contact():
+    return render_template("contact.html")
+
+
+# ==============================================================================
+# API CONTACT (Formspree)
+# ==============================================================================
+@app.post("/api/contact")
+def api_contact():
+    """Formulaire de contact public.
+    Envoie le message à Formspree (FORMSPREE_ENDPOINT).
+    Protections : CSRF (via X-CSRF-Token), rate limit, honeypot, validation e-mail,
+    troncature des champs, timeout court, log d'erreur côté serveur."""
+    if not FORMSPREE_ENDPOINT:
+        app.logger.error("FORMSPREE_ENDPOINT non configuré : /api/contact indisponible.")
+        return jsonify({"ok": False, "error": "Service de contact indisponible."}), 503
+
+    if _rate_limited(f"contact:{_client_ip()}", 5, 600):
+        return jsonify({"ok": False, "error": "Trop de messages. Réessayez dans quelques minutes."}), 429
+
+    data = request.get_json(silent=True) or request.form
+
+    name    = _clean_line(data.get("name"), 120)
+    email   = _clean_line(data.get("email"), 160).lower()
+    phone   = _clean_line(data.get("phone"), 40)
+    subject = _clean_line(data.get("subject"), 150) or "Nouveau message WATEX"
+    message = _clean(data.get("message"), 5000)
+
+    # Honeypot : si le champ caché est rempli, on fait semblant d'accepter (anti-robot).
+    if (data.get("website") or data.get("website_url_check") or "").strip():
+        app.logger.warning(f"Robot bloqué (contact) : IP={_client_ip()}")
+        return jsonify({"ok": True, "message": "Message envoyé."}), 200
+
+    if not name or not email or not message:
+        return jsonify({"ok": False, "error": "Nom, e-mail et message sont obligatoires."}), 400
+    if not EMAIL_RE.match(email):
+        return jsonify({"ok": False, "error": "Adresse e-mail invalide."}), 400
+
+    payload = {
+        "name": name,
+        "email": email,
+        "phone": phone,
+        "_subject": f"[WATEX] {subject}",
+        "message": message,
+    }
+
+    try:
+        resp = requests.post(
+            FORMSPREE_ENDPOINT,
+            json=payload,
+            headers={"Accept": "application/json"},
+            timeout=(3, 8),  # (connect, read)
+        )
+    except requests.RequestException as exc:
+        app.logger.error(f"Formspree injoignable : {exc}")
+        return jsonify({"ok": False, "error": "Service de contact injoignable."}), 502
+
+    if resp.status_code in (200, 201, 202):
+        return jsonify({"ok": True, "message": "Message envoyé."}), 200
+
+    app.logger.error(f"Formspree HTTP {resp.status_code} : {resp.text[:300]}")
+    return jsonify({"ok": False, "error": "Erreur côté service de contact."}), 502
 
 
 # ==============================================================================
