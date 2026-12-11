@@ -878,3 +878,18 @@ h1, h2, h3, p {
   cursor: not-allowed;
   transform: none !important;
 }
+
+/* ==========================================================================
+   Fix mobile : Empêche le zoom et gère les tableaux
+   ========================================================================== */
+body, html {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.admin-shell .table-responsive {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
