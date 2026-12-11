@@ -55,10 +55,6 @@ app = Flask(
 )
 
 # --- ProxyFix configurable (M-5) ---------------------------------------------
-# Derrière un reverse proxy (Render, Nginx, Cloudflare…), request.remote_addr
-# renvoie l'IP du proxy et non celle du client. Sans ProxyFix, TOUS les rate
-# limits partagent la même IP → un attaquant peut bloquer tous les visiteurs.
-# PROXY_COUNT = nombre de proxys devant l'app (0 = aucun, 1 = Render/Nginx simple).
 PROXY_COUNT = int(os.environ.get("PROXY_COUNT", "1" if IS_PRODUCTION else "0"))
 if PROXY_COUNT > 0:
     app.wsgi_app = ProxyFix(
@@ -69,9 +65,6 @@ if PROXY_COUNT > 0:
     )
 
 # --- Sécurité des sessions ---------------------------------------------------
-# SECRET_KEY signe les sessions et les tokens (vérification e-mail, reset mdp).
-# En production, une clé aléatoire à chaque démarrage invaliderait toutes les
-# sessions à chaque redéploiement → on EXIGE une clé stable en prod.
 _secret = os.environ.get("SECRET_KEY")
 if not _secret:
     if IS_PRODUCTION:
@@ -87,11 +80,11 @@ if not _secret:
 app.secret_key = _secret
 
 app.config.update(
-    SESSION_COOKIE_HTTPONLY=True,        # cookie inaccessible au JS (anti-XSS)
-    SESSION_COOKIE_SAMESITE="Lax",       # anti-CSRF sur les navigations cross-site
-    SESSION_COOKIE_SECURE=IS_PRODUCTION, # cookie uniquement en HTTPS
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=IS_PRODUCTION,
     PERMANENT_SESSION_LIFETIME=timedelta(days=7),
-    MAX_CONTENT_LENGTH=6 * 1024 * 1024,  # 6 Mo max par requête (photos produits)
+    MAX_CONTENT_LENGTH=6 * 1024 * 1024,
 )
 
 UPLOAD_DIR = BASE_DIR / "static" / "img" / "uploads"
@@ -101,8 +94,6 @@ ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 # --- Administration (H-2) ----------------------------------------------------
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME") or os.environ.get("ADMIN_USER") or "admin"
 
-# Adresse secrète de connexion admin. Définissez ADMIN_LOGIN_PATH sur Render
-# (ex. : wtx-k7x2-gestion) pour qu'elle n'apparaisse pas dans le code.
 _login_path_env = os.environ.get("ADMIN_LOGIN_PATH", "").strip().strip("/")
 ADMIN_LOGIN_PATH = "/" + (_login_path_env or "wtx-acces-prive")
 if IS_PRODUCTION and not _login_path_env:
@@ -113,10 +104,6 @@ if IS_PRODUCTION and not _login_path_env:
 
 ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "").strip()
 
-# En production, on EXIGE un hash. Pas de mot de passe en clair, pas de fallback.
-# Un mot de passe en clair dans les variables Render peut fuiter (logs, exports,
-# backups). Et un fallback du type "watex2026" ouvrirait l'admin en cas d'erreur
-# de configuration (FLASK_ENV oublié) → compromission totale.
 if IS_PRODUCTION:
     if not ADMIN_PASSWORD_HASH:
         raise RuntimeError(
@@ -126,9 +113,8 @@ if IS_PRODUCTION:
         )
     if not ADMIN_PASSWORD_HASH.startswith(("pbkdf2:", "scrypt:", "argon2:")):
         raise RuntimeError("ADMIN_PASSWORD_HASH doit être un hash Werkzeug valide.")
-    ADMIN_PASSWORD = ""  # jamais utilisé en prod
+    ADMIN_PASSWORD = ""
 else:
-    # DEV UNIQUEMENT : mot de passe en clair toléré pour le confort local.
     ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD") or os.environ.get("ADMIN_PASS") or ""
     if not ADMIN_PASSWORD and not ADMIN_PASSWORD_HASH:
         app.logger.warning(
@@ -141,11 +127,9 @@ CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@watextelecom.com")
 ADMIN_NOTIFY_EMAIL = os.environ.get("ADMIN_NOTIFY_EMAIL", "").strip()
 if not ADMIN_NOTIFY_EMAIL:
     app.logger.warning(
-        "ADMIN_NOTIFY_EMAIL non défini : vous ne serez PAS prévenu par e-mail des nouvelles demandes "
-        "(elles restent visibles dans l'espace admin)."
+        "ADMIN_NOTIFY_EMAIL non défini : vous ne serez PAS prévenu par e-mail des nouvelles demandes."
     )
 
-# --- Informations légales / confiance (à renseigner dans les variables Render) -
 COMPANY = {
     "name": os.environ.get("COMPANY_NAME", "").strip(),
     "legal_form": os.environ.get("COMPANY_LEGAL_FORM", "").strip(),
@@ -173,21 +157,17 @@ SMTP_FROM = (
     or (f"WATEX <{SMTP_USER}>" if SMTP_USER else "WATEX <no-reply@watextelecom.com>")
 )
 SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "0").strip().lower() in {"1", "true", "yes"}
-MAIL_PROVIDER = os.environ.get("MAIL_PROVIDER", "smtp").strip().lower()  # "smtp" ou "brevo"
+MAIL_PROVIDER = os.environ.get("MAIL_PROVIDER", "smtp").strip().lower()
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
 BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", "").strip()
-APP_BASE_URL = os.environ.get("APP_BASE_URL", "https://watex-app.onrender.com").strip().rstrip("/")
+APP_BASE_URL = os.environ.get("APP_BASE_URL", "https://watextelecom.com").strip().rstrip("/")
 
-# Afficher le lien de validation à l'écran si l'e-mail n'a pas pu partir.
-# ATTENTION : à laisser à 0 en production normale. Quand ce réglage est actif, l'envoi de
-# l'e-mail de confirmation redevient SYNCHRONE (volontairement, pour du dépannage ponctuel) :
-# ne le laisse pas activé en continu, car cela réintroduit un écart de temps de réponse.
 ALLOW_INLINE_VERIFY = os.environ.get("ALLOW_INLINE_VERIFY", "0").strip().lower() in {"1", "true", "yes"}
 
 EMAIL_TOKEN_SALT = "watex-email-verify-v1"
-EMAIL_TOKEN_MAX_AGE = 1800  # 30 minutes
+EMAIL_TOKEN_MAX_AGE = 1800
 RESET_TOKEN_SALT = "watex-password-reset-v1"
-RESET_TOKEN_MAX_AGE = 3600  # 1 heure
+RESET_TOKEN_MAX_AGE = 3600
 ACTIVE_WINDOW_MINUTES = 15
 MIN_PASSWORD_LENGTH = 10
 MAX_QUOTE_LINES = 15
@@ -205,9 +185,6 @@ PRODUCT_STATES = {
     "reconditionne": "Reconditionné testé",
 }
 
-# Seules les catégories qui contiennent au moins un produit sont affichées au public.
-# Les descriptions ne citent QUE ce qui est au catalogue : ajoute « onduleurs », « pare-feux »…
-# quand tu les auras vraiment en stock.
 KNOWN_CATEGORIES = [
     {"name": "Routage & switching", "icon": "⇄", "desc": "Routeurs cœur, switches managés PoE+ et équipements d'accès."},
     {"name": "Fibre optique & FTTH", "icon": "◈", "desc": "Soudeuses, OTDR, câbles fibre et modules SFP/SFP+."},
@@ -240,23 +217,11 @@ QUOTE_CONDITIONS = [
 _DB_INITIALIZED = False
 _DB_INIT_LOCK = threading.Lock()
 
-# Hash de mot de passe "neutre", calculé une fois au démarrage, utilisé pour que la
-# connexion prenne EXACTEMENT le même temps que l'e-mail existe ou non (voir login()).
-# Sans cela, un e-mail inconnu répond instantanément alors qu'un e-mail connu attend le
-# temps du calcul du hash : cet écart permet de deviner, à distance, quelles adresses
-# sont inscrites, simplement en chronométrant les réponses.
 _DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_hex(16))
 
-# --- API contact (Formspree) -------------------------------------------------
-# Endpoint Formspree, ex. https://formspree.io/f/xxxxxxx
-# À définir dans les variables d'environnement (Render > Environment).
 FORMSPREE_ENDPOINT = os.environ.get("FORMSPREE_ENDPOINT", "").strip()
 
-# --- Nettoyage périodique du rate limit (H-1) --------------------------------
-# La table rate_limits ne doit pas grossir indéfiniment : on supprime les
-# entrées de plus de 24h toutes les 5 minutes. Le seuil est volontairement
-# large : aucune fenêtre de rate limit ne dépasse 1h.
-_RATE_CLEAN_INTERVAL = 300  # secondes
+_RATE_CLEAN_INTERVAL = 300
 _rate_last_clean = 0.0
 
 
@@ -264,8 +229,6 @@ _rate_last_clean = 0.0
 # OUTILS
 # ==============================================================================
 def ensure_db_initialized():
-    """Initialise la base une seule fois (thread-safe).
-    Compatible avec les deux signatures possibles de init_db() (avec ou sans path)."""
     global _DB_INITIALIZED
     if _DB_INITIALIZED:
         return
@@ -285,22 +248,12 @@ def ensure_db_initialized():
             app.logger.error(f"Erreur d'initialisation de la base : {e}")
 
 
-# --- Rate limiting persistant (H-1) ------------------------------------------
 def _rate_limited(key: str, limit: int, window_seconds: int) -> bool:
-    """Limiteur PERSISTANT en base : fonctionne avec plusieurs workers.
-
-    L'ancienne version utilisait un dict en mémoire → chaque worker avait son
-    propre compteur, ce qui multipliait la limite effective par le nombre de
-    workers. Ici, la table rate_limits est partagée entre tous les processus.
-
-    Nettoie périodiquement les vieilles entrées pour éviter la croissance infinie.
-    """
     global _rate_last_clean
     now = time.time()
     cutoff = now - window_seconds
     db = get_db()
     try:
-        # Nettoyage périodique (tous les 5 min) des entrées >24h
         if now - _rate_last_clean > _RATE_CLEAN_INTERVAL:
             db.execute("DELETE FROM rate_limits WHERE ts < ?", (now - 86400,))
             db.commit()
@@ -329,16 +282,10 @@ def _clean(value, max_len: int) -> str:
 
 
 def _clean_line(value, max_len: int) -> str:
-    """Comme _clean, mais supprime les retours à la ligne (anti-injection d'en-têtes e-mail)."""
     return re.sub(r"[\r\n\t]+", " ", (value or "")).strip()[:max_len]
 
 
 def _mask_email(email: str) -> str:
-    """Masque un email pour les logs (M-2). Ex. jean@exemple.com -> j***@exemple.com.
-
-    Les logs Render sont exportés vers des tiers (Datadog, Papertrail…).
-    On évite d'y écrire des PII en clair.
-    """
     if not email or "@" not in email:
         return "***"
     local, domain = email.split("@", 1)
@@ -348,11 +295,9 @@ def _mask_email(email: str) -> str:
 
 
 def _mask_ip(ip: str) -> str:
-    """Tronque l'IP pour limiter la conservation de PII (M-2).
-    On garde le /24 (utile pour la sécurité) mais pas l'adresse complète."""
     if not ip or ip == "?":
         return "?"
-    if ":" in ip:  # IPv6
+    if ":" in ip:
         parts = ip.split(":")
         return ":".join(parts[:3]) + ":…"
     parts = ip.split(".")
@@ -362,7 +307,6 @@ def _mask_ip(ip: str) -> str:
 
 
 def _safe_referrer() -> str:
-    """Retourne le Referer uniquement s'il pointe vers le même host (anti-open-redirect)."""
     ref = request.referrer
     if ref and urllib.parse.urlparse(ref).netloc == request.host:
         return ref
@@ -370,7 +314,6 @@ def _safe_referrer() -> str:
 
 
 def _parse_timestamp(value):
-    """Parse un timestamp SQLite (str) ou PostgreSQL (datetime) en datetime UTC."""
     if not value:
         return None
     if isinstance(value, datetime):
@@ -387,7 +330,6 @@ def _parse_timestamp(value):
 
 
 def _is_user_online(last_seen_value) -> bool:
-    """Un utilisateur est considéré en ligne s'il a une activité dans les 15 dernières minutes."""
     dt = _parse_timestamp(last_seen_value)
     if not dt:
         return False
@@ -399,8 +341,6 @@ def _allowed_file(filename: str) -> bool:
 
 
 def _looks_like_image(stream, ext: str) -> bool:
-    """Vérifie la signature réelle du fichier (pas seulement l'extension).
-    Empêche l'upload d'un .php renommé en .jpg."""
     head = stream.read(16)
     stream.seek(0)
     if ext in ("jpg", "jpeg"):
@@ -415,8 +355,6 @@ def _looks_like_image(stream, ext: str) -> bool:
 
 
 def _save_uploaded_image(file_storage) -> str | None:
-    """Sauvegarde une image uploadée après vérification de sa signature réelle.
-    Retourne le chemin relatif (uploads/xxx.jpg) ou None si invalide."""
     if not file_storage or not file_storage.filename:
         return None
     if not _allowed_file(file_storage.filename):
@@ -430,8 +368,6 @@ def _save_uploaded_image(file_storage) -> str | None:
 
 
 def _delete_uploaded_image_if_unused(db, image_rel: str):
-    """Supprime le fichier uploadé s'il n'est plus utilisé par aucun produit.
-    L'image par défaut (hors du dossier uploads/) n'est jamais supprimée."""
     rel = (image_rel or "").strip().lstrip("/")
     if not rel.startswith("uploads/"):
         return
@@ -447,9 +383,6 @@ def _delete_uploaded_image_if_unused(db, image_rel: str):
 
 
 def _csv_safe(value) -> str:
-    """Neutralise l'injection de formules quand le CSV est ouvert dans Excel.
-    Sans cela, un champ commençant par =, +, -, @ peut exécuter une commande
-    sur le poste de l'admin qui ouvre l'export."""
     text = "" if value is None else str(value)
     if text and text[0] in "=+-@\t\r":
         return "'" + text
@@ -457,8 +390,6 @@ def _csv_safe(value) -> str:
 
 
 def _clean_next(raw: str | None) -> str:
-    """Valide un paramètre ?next= pour éviter l'open-redirect.
-    Accepte uniquement les chemins relatifs commençant par / et non //."""
     candidate = (raw or "").strip()
     if candidate.startswith("/") and not candidate.startswith("//") and "\\" not in candidate:
         return candidate
@@ -470,7 +401,6 @@ def _safe_next_url(raw_next: str | None) -> str:
 
 
 def _serializer(salt: str) -> URLSafeTimedSerializer:
-    """Signe/vérifie les tokens (email, reset) avec la SECRET_KEY."""
     return URLSafeTimedSerializer(app.secret_key, salt=salt)
 
 
@@ -501,13 +431,11 @@ def _validate_password(password: str) -> str | None:
     return None
 
 
-# --- Catégories actives (affichées seulement si elles contiennent des produits) -
+# --- Catégories actives ------------------------------------------------------
 _CAT_CACHE = {"ts": 0.0, "data": None}
 
 
 def get_active_categories():
-    """Retourne les catégories qui contiennent au moins un produit.
-    Cache 60s pour éviter une requête SQL à chaque page."""
     now = time.time()
     if _CAT_CACHE["data"] is not None and now - _CAT_CACHE["ts"] < 60:
         return _CAT_CACHE["data"]
@@ -543,7 +471,6 @@ def fcfa_filter(value):
 
 @app.template_filter("specs_list")
 def specs_list_filter(text):
-    """Transforme 'Ports: 24 PoE+\\nSFP: 4' en [('Ports','24 PoE+'), ('SFP','4')]."""
     pairs = []
     for line in (text or "").splitlines():
         line = line.strip()
@@ -558,7 +485,7 @@ def specs_list_filter(text):
 
 
 # ==============================================================================
-# E-MAIL (SMTP ou API Brevo)
+# E-MAIL
 # ==============================================================================
 def _send_via_smtp(to_email: str, subject: str, text_body: str, html_body: str | None = None):
     if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
@@ -586,7 +513,6 @@ def _send_via_smtp(to_email: str, subject: str, text_body: str, html_body: str |
 
 
 def _send_via_brevo(to_email: str, subject: str, text_body: str, html_body: str | None = None):
-    """Envoi via l'API HTTPS de Brevo (fonctionne même si les ports SMTP sont bloqués)."""
     if not BREVO_API_KEY:
         raise RuntimeError("BREVO_API_KEY manquante.")
     name, addr = parseaddr(SMTP_FROM)
@@ -623,17 +549,12 @@ def _send_email(to_email: str, subject: str, text_body: str, html_body: str | No
 
 
 def _send_async(to_email: str, subject: str, text_body: str, html_body: str | None = None):
-    """Envoie l'e-mail en arrière-plan : l'utilisateur n'attend pas le serveur SMTP.
-    C'est aussi une protection : si l'envoi se faisait dans la requête, le temps de
-    réponse trahirait si un e-mail existe déjà en base (voir le commentaire sur
-    _DUMMY_PASSWORD_HASH plus haut, même principe)."""
     subject = re.sub(r"[\r\n]+", " ", subject)
 
     def _job():
         try:
             _send_email(to_email, subject, text_body, html_body)
         except Exception as exc:
-            # M-2 : email masqué dans le log
             app.logger.error(f"Échec envoi e-mail vers {_mask_email(to_email)} ({subject}) : {exc}")
 
     threading.Thread(target=_job, daemon=True).start()
@@ -651,8 +572,6 @@ def _email_shell(inner_html: str) -> str:
 
 
 def _verification_email_content(full_name: str, verify_url: str) -> tuple[str, str, str]:
-    """Construit le sujet et les deux corps (texte, HTML) de l'e-mail de confirmation,
-    sans l'envoyer : utilisé à la fois par la version synchrone et la version async."""
     subject = "Confirmation de votre compte Espace Pro — WATEX"
     wa_display, _wa_url = _format_whatsapp_display(WHATSAPP_NUMBER)
     text_body = (
@@ -680,8 +599,6 @@ def _verification_email_content(full_name: str, verify_url: str) -> tuple[str, s
 
 
 def send_verification_email(to_email: str, full_name: str, verify_url: str) -> tuple[bool, str]:
-    """Version SYNCHRONE : attend la réponse du fournisseur d'e-mail. Réservée au mode
-    ALLOW_INLINE_VERIFY (dépannage), car elle introduit un écart de temps de réponse."""
     subject, text_body, html_body = _verification_email_content(full_name, verify_url)
     try:
         _send_email(to_email, subject, text_body, html_body)
@@ -692,9 +609,6 @@ def send_verification_email(to_email: str, full_name: str, verify_url: str) -> t
 
 
 def send_verification_email_async(to_email: str, full_name: str, verify_url: str) -> None:
-    """Version normale : envoi en arrière-plan, sans attendre. À utiliser partout sauf
-    en dépannage (ALLOW_INLINE_VERIFY=1), pour ne pas révéler par le temps de réponse
-    si une adresse e-mail est déjà inscrite."""
     subject, text_body, html_body = _verification_email_content(full_name, verify_url)
     _send_async(to_email, subject, text_body, html_body)
 
@@ -728,7 +642,6 @@ def _format_items_text(items: list) -> str:
 
 
 def notify_admin_new_quote(data: dict):
-    """Prévient l'équipe par e-mail (définir ADMIN_NOTIFY_EMAIL)."""
     if not ADMIN_NOTIFY_EMAIL:
         return
     body = (
@@ -789,8 +702,6 @@ def _verify_email_token(token: str) -> str | None:
 
 
 def _generate_reset_token(email: str, password_hash: str) -> str:
-    # Le token embarque la fin du hash actuel : dès que le mot de passe change,
-    # le lien devient invalide (usage unique).
     return _serializer(RESET_TOKEN_SALT).dumps({"e": email.strip().lower(), "h": password_hash[-16:]})
 
 
@@ -808,8 +719,6 @@ def _load_reset_token(token: str) -> dict | None:
 # ADMIN : OUTILS
 # ==============================================================================
 def admin_required(fn):
-    """Non-admin : réponse 404 (la page semble ne pas exister).
-    On préfère 404 à 403 pour ne pas révéler l'existence de l'espace admin."""
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if not session.get("is_admin"):
@@ -819,8 +728,6 @@ def admin_required(fn):
 
 
 def _verify_admin_password(password: str) -> bool:
-    """Vérifie le mot de passe admin. Priorité au hash (prod).
-    En dev, compare_digest protège contre les attaques temporelles."""
     if ADMIN_PASSWORD_HASH:
         return check_password_hash(ADMIN_PASSWORD_HASH, password)
     if not ADMIN_PASSWORD:
@@ -838,21 +745,17 @@ def _before_request():
 
     ensure_db_initialized()
 
-    # Protection CSRF : jeton en session, vérifié sur tous les POST
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_hex(24)
     if request.method == "POST":
         sent_token = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
         expected = session.get("csrf_token")
         if not sent_token or not expected or not secrets.compare_digest(sent_token, expected):
-            # Pour une API JSON, on répond en JSON plutôt que de rediriger
-            # (sinon le fetch() reçoit du HTML et plante sur res.json()).
             if request.path.startswith("/api/"):
                 return jsonify({"ok": False, "error": "Jeton de sécurité invalide ou expiré."}), 403
             flash("Session ou jeton de sécurité expiré. Veuillez réessayer.", "error")
             return redirect(_safe_referrer())
 
-    # Chargement de l'utilisateur connecté (le hash du mot de passe n'est pas sélectionné)
     g.current_user = None
     user_id = session.get("user_id")
     if user_id:
@@ -885,8 +788,6 @@ def _security_headers(resp):
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    # Défense en profondeur contre un XSS qui aurait échappé à l'échappement Jinja2 :
-    # aucun script externe n'est autorisé, et le site n'en charge aucun.
     resp.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
@@ -909,7 +810,6 @@ def _security_headers(resp):
 
 @app.errorhandler(413)
 def _too_large(_e):
-    # M-1 : réponse JSON pour les API (sinon le fetch() plante sur du HTML).
     if request.path.startswith("/api/"):
         return jsonify({"ok": False, "error": "Fichier trop volumineux (6 Mo maximum)."}), 413
     flash("Fichier trop volumineux (6 Mo maximum).", "error")
@@ -979,7 +879,6 @@ def google_verif():
     return render_template("google1ad3075757cd0530.html")
 @app.get("/robots.txt")
 def robots_txt():
-    """robots.txt dynamique : le sitemap doit pointer vers l'URL absolue."""
     return (
         render_template("robots.txt", base_url=APP_BASE_URL),
         200,
@@ -989,7 +888,6 @@ def robots_txt():
 
 @app.get("/sitemap.xml")
 def sitemap_xml():
-    """Sitemap XML pour Google/Bing."""
     return (
         render_template("sitemap.xml", base_url=APP_BASE_URL),
         200,
@@ -1072,10 +970,6 @@ def contact():
 # ==============================================================================
 @app.post("/api/contact")
 def api_contact():
-    """Formulaire de contact public.
-    Envoie le message à Formspree (FORMSPREE_ENDPOINT).
-    Protections : CSRF (via X-CSRF-Token), rate limit, honeypot, validation e-mail,
-    troncature des champs, timeout court, log d'erreur côté serveur."""
     if not FORMSPREE_ENDPOINT:
         app.logger.error("FORMSPREE_ENDPOINT non configuré : /api/contact indisponible.")
         return jsonify({"ok": False, "error": "Service de contact indisponible."}), 503
@@ -1091,7 +985,6 @@ def api_contact():
     subject = _clean_line(data.get("subject"), 150) or "Nouveau message WATEX"
     message = _clean(data.get("message"), 5000)
 
-    # Honeypot : si le champ caché est rempli, on fait semblant d'accepter (anti-robot).
     if (data.get("website") or data.get("website_url_check") or "").strip():
         app.logger.warning(f"Robot bloqué (contact) : IP={_mask_ip(_client_ip())}")
         return jsonify({"ok": True, "message": "Message envoyé."}), 200
@@ -1114,7 +1007,7 @@ def api_contact():
             FORMSPREE_ENDPOINT,
             json=payload,
             headers={"Accept": "application/json"},
-            timeout=(3, 8),  # (connect, read)
+            timeout=(3, 8),
         )
     except requests.RequestException as exc:
         app.logger.error(f"Formspree injoignable : {exc}")
@@ -1123,13 +1016,12 @@ def api_contact():
     if resp.status_code in (200, 201, 202):
         return jsonify({"ok": True, "message": "Message envoyé."}), 200
 
-    # M-2 : on ne logge PAS le body Formspree (peut contenir des PII)
     app.logger.error(f"Formspree HTTP {resp.status_code} (message rejeté).")
     return jsonify({"ok": False, "error": "Erreur côté service de contact."}), 502
 
 
 # ==============================================================================
-# DEMANDE DE COTATION (HONEYPOT ANTI-ROBOT)
+# DEMANDE DE COTATION
 # ==============================================================================
 def _parse_quote_items(form) -> list:
     products = form.getlist("product")
@@ -1192,18 +1084,15 @@ def quote():
     }
 
     if is_post:
-        # 1. Piège anti-robot : si le champ caché est rempli, on fait semblant d'accepter.
         if request.form.get("website_url_check", "").strip() or request.form.get("website", "").strip():
             app.logger.warning(f"Robot bloqué par le honeypot (devis) : IP={_mask_ip(_client_ip())}")
             flash("Votre demande de cotation a été transmise avec succès.", "success")
             return redirect(url_for("quote"))
 
-        # 2. Limitation de débit (anti-spam)
         if _rate_limited(f"quote:{_client_ip()}", 6, 600):
             flash("Trop de demandes en peu de temps. Réessayez dans quelques minutes ou écrivez-nous sur WhatsApp.", "error")
             return _render_quote(products, form_data, 429)
 
-        # 3. Validation
         if not form_data["name"] or not form_data["company"] or not form_data["phone"]:
             flash("Veuillez renseigner votre nom, votre entreprise et votre téléphone.", "error")
             return _render_quote(products, form_data)
@@ -1227,7 +1116,6 @@ def quote():
         product_summary = "; ".join(f"{it['quantity']} × {it['product']}" for it in items)[:1000] or "Voir précisions"
         total_qty = str(sum(it["quantity"] for it in items)) if items else ""
 
-        # 4. Enregistrement (toujours AVANT l'envoi des e-mails)
         db = get_db()
         try:
             quote_id = db.insert(
@@ -1320,8 +1208,6 @@ def register():
             flash("Vous devez accepter les conditions et la politique de confidentialité.", "error")
             return render_template("register.html", form_data=request.form)
 
-        # Calculé AVANT de regarder si le compte existe déjà : ainsi le temps de calcul
-        # du hash est le même, que l'adresse soit nouvelle ou déjà prise (voir plus bas).
         password_hash = generate_password_hash(password)
         verify_url = None
         send_name = None
@@ -1330,8 +1216,6 @@ def register():
         try:
             existing = db.execute("SELECT id, full_name, is_verified FROM users WHERE LOWER(email) = ?", (email,)).fetchone()
             if existing:
-                # IMPORTANT : on n'écrase JAMAIS le mot de passe d'un compte existant
-                # (sinon un tiers pourrait prendre le contrôle d'un compte non vérifié).
                 if not existing["is_verified"]:
                     verify_url = _build_verify_url(_generate_verify_token(email))
                     send_name = existing["full_name"]
@@ -1352,18 +1236,13 @@ def register():
 
         if verify_url and send_name:
             if ALLOW_INLINE_VERIFY:
-                # Mode dépannage explicite : envoi synchrone, pour pouvoir afficher le
-                # lien si l'envoi échoue. À ne garder actif que le temps de régler l'e-mail.
                 sent, _err = send_verification_email(email, send_name, verify_url)
                 if not sent and created_now:
                     flash("Compte créé, mais l'e-mail n'a pas pu être envoyé. Validez votre accès via le lien ci-dessous.", "error")
                     return render_template("register.html", form_data=request.form, verify_url=verify_url)
             else:
-                # Mode normal : envoi en arrière-plan. Ni plus lent, ni plus rapide selon
-                # que l'adresse existe déjà ou non : rien à deviner depuis l'extérieur.
                 send_verification_email_async(email, send_name, verify_url)
 
-        # Même message dans tous les cas : on ne révèle pas si l'e-mail est déjà connu.
         flash(
             "Demande enregistrée. Si cette adresse est valide, un e-mail de confirmation (valable 30 min) vient d'être envoyé. "
             "Si vous avez déjà un compte, connectez-vous ou utilisez « Mot de passe oublié ».",
@@ -1415,14 +1294,6 @@ def login():
                 (email,),
             ).fetchone()
 
-            # --- Protection contre l'énumération de comptes par le temps de réponse ---
-            # Si l'e-mail n'existe pas, on vérifie quand même un hash "neutre" : le calcul
-            # (lent, volontairement) a toujours lieu, que le compte existe ou non. Sans
-            # cela, une adresse inconnue répondrait instantanément et une adresse connue
-            # attendrait le temps du hachage, ce qui permettrait de deviner, en chronométrant
-            # les réponses, quelles adresses sont inscrites — sans jamais connaître le mot
-            # de passe. Ne jamais remettre un simple "if not user or not check_password_hash(...)"
-            # ici : la paresse d'évaluation de Python sauterait l'appel pour un compte inexistant.
             hash_to_check = user["password_hash"] if user else _DUMMY_PASSWORD_HASH
             password_ok = check_password_hash(hash_to_check, password)
 
@@ -1446,7 +1317,7 @@ def login():
 
             db.execute("UPDATE users SET last_seen = CURRENT_TIMESTAMP WHERE id = ?", (user["id"],))
             db.commit()
-            session.clear()  # nouvelle session (anti fixation)
+            session.clear()
             session["csrf_token"] = secrets.token_hex(24)
             session.permanent = True
             session["user_id"] = user["id"]
@@ -1460,7 +1331,6 @@ def login():
 
 @app.post("/logout")
 def logout():
-    # Vide toute la session (client ET admin) et régénère le jeton CSRF
     session.clear()
     session["csrf_token"] = secrets.token_hex(24)
     flash("Vous êtes déconnecté.", "success")
@@ -1486,7 +1356,6 @@ def forgot_password():
             if user:
                 token = _generate_reset_token(user["email"], user["password_hash"])
                 send_reset_email(user["email"], user["full_name"], _build_reset_url(token))
-        # Même réponse que le compte existe ou non
         flash("Si un compte existe avec cette adresse, un e-mail de réinitialisation vient d'être envoyé (valable 1 heure).", "success")
         return redirect(url_for("login"))
     return render_template("forgot_password.html")
@@ -1519,13 +1388,11 @@ def reset_password(token: str):
             if password != confirm:
                 flash("Les mots de passe ne correspondent pas.", "error")
                 return render_template("reset_password.html", token=token)
-            # Le clic sur le lien reçu par e-mail prouve que l'adresse appartient à l'utilisateur.
             db.execute(
                 "UPDATE users SET password_hash = ?, is_verified = 1 WHERE id = ?",
                 (generate_password_hash(password), user["id"]),
             )
             db.commit()
-            # On coupe la session en cours si c'est le même compte.
             if session.get("user_id") == user["id"]:
                 session.pop("user_id", None)
             flash("Mot de passe modifié. Vous pouvez vous connecter.", "success")
@@ -1541,7 +1408,7 @@ def reset_password(token: str):
 def _render_admin_login(status: int = 200):
     return (
         render_template(
-            "admin.html",
+            "admin_dashboard.html",
             login_mode=True,
             stats={},
             quotations=[],
@@ -1556,8 +1423,6 @@ def _render_admin_login(status: int = 200):
     )
 
 
-# Adresse de connexion secrète (variable ADMIN_LOGIN_PATH). L'ancienne adresse
-# /admin/login n'existe plus : elle renvoie la page 404.
 @app.route(ADMIN_LOGIN_PATH, methods=["GET", "POST"], endpoint="admin_login")
 def admin_login():
     if session.get("is_admin"):
@@ -1571,12 +1436,11 @@ def admin_login():
         user_ok = secrets.compare_digest(username.encode("utf-8"), ADMIN_USERNAME.encode("utf-8"))
         pass_ok = _verify_admin_password(password)
         if user_ok and pass_ok:
-            session.clear()  # nouvelle session (anti fixation)
+            session.clear()
             session["csrf_token"] = secrets.token_hex(24)
             session.permanent = True
             session["is_admin"] = True
             session["admin_user"] = username
-            # L-3 : log des connexions admin réussies (email masqué, IP tronquée)
             app.logger.info(
                 f"Admin login OK — user={username} ip={_mask_ip(_client_ip())} ua={request.user_agent.string[:120]}"
             )
@@ -1591,7 +1455,6 @@ def admin_login():
 
 @app.post("/admin/logout")
 def admin_logout():
-    # Vide toute la session et régénère le jeton CSRF
     session.clear()
     session["csrf_token"] = secrets.token_hex(24)
     flash("Session administrateur fermée.", "success")
@@ -1612,7 +1475,6 @@ def admin_dashboard():
             quotations = all_quotes
             status_filter = ""
         products = [dict(r) for r in db.execute("SELECT * FROM products ORDER BY id ASC").fetchall()]
-        # Le hash du mot de passe n'est volontairement pas sélectionné.
         raw_users = [
             dict(r)
             for r in db.execute(
@@ -1645,7 +1507,7 @@ def admin_dashboard():
         "total_users": len(users),
     }
     return render_template(
-        "admin.html",
+        "admin_dashboard.html",
         login_mode=False,
         stats=stats,
         quotations=quotations,
@@ -1701,7 +1563,7 @@ def export_quotations_csv():
         db.close()
 
     buf = io.StringIO()
-    buf.write("\ufeff")  # BOM : Excel lit correctement les accents
+    buf.write("\ufeff")
     writer = csv.writer(buf, delimiter=";")
     writer.writerow([
         "ID", "Référence", "Nom", "Entreprise", "Type", "Email", "Téléphone", "Livraison",
@@ -1730,7 +1592,6 @@ def _product_form_values():
 
 
 def _extended_product_values() -> dict:
-    """Champs optionnels : mis à jour seulement s'ils sont présents dans le formulaire admin."""
     out = {}
     if "etat" in request.form:
         etat = request.form.get("etat", "").strip()
@@ -1796,7 +1657,6 @@ def admin_edit_product(product_id: int):
         old_image = existing["image"] if existing else ""
         db.execute(f"UPDATE products SET {set_clause} WHERE id = ?", [*assignments.values(), product_id])
         db.commit()
-        # Si une nouvelle image remplace l'ancienne, on supprime l'ancienne si plus utilisée
         if uploaded_rel and old_image and old_image != uploaded_rel:
             _delete_uploaded_image_if_unused(db, old_image)
     finally:
@@ -1815,7 +1675,6 @@ def admin_delete_product(product_id: int):
         old_image = existing["image"] if existing else ""
         db.execute("DELETE FROM products WHERE id = ?", (product_id,))
         db.commit()
-        # Supprime aussi le fichier image orphelin
         if old_image:
             _delete_uploaded_image_if_unused(db, old_image)
     finally:
