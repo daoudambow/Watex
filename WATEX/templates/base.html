@@ -1,4 +1,4 @@
-{% set is_admin_area = request.path.startswith('/admin') or 'gestion' in request.path or session.get('is_admin') %}
+{% set is_admin_area = request.path.startswith('/admin') or 'gestion' in request.path or session.get('is_admin') or ('stats' in globals()) or (request.endpoint and 'admin' in request.endpoint) %}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
