@@ -1,4 +1,4 @@
-{% set is_admin_area = request.path.startswith('/admin') %}
+{% set is_admin_area = request.path.startswith('/admin') or session.get('is_admin') %}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -123,7 +123,9 @@
           {% if company.ninea or company.rccm %}<br>{% endif %}
           {% if company.address %}{{ company.address }}<br>{% endif %}
           {% if company.hours %}{{ company.hours }}<br>{% endif %}
-          {% if contact_email %}<a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}
+          
+          {# Lien modifié pour aller vers le formulaire de contact #}
+          {% if contact_email %}<a href="{{ url_for('contact') }}">{{ contact_email }}</a>{% endif %}
         </p>
       </div>
       <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
