@@ -19,6 +19,7 @@ from email.message import EmailMessage
 from email.utils import parseaddr
 from functools import wraps
 from pathlib import Path
+from PIL import Image  # <-- AJOUT IMPORTANT POUR L'OPTIMISATION DES IMAGES
 
 from dotenv import load_dotenv
 from flask import (
@@ -354,6 +355,9 @@ def _looks_like_image(stream, ext: str) -> bool:
     return False
 
 
+# ==============================================================================
+# OPTIMISATION AUTOMATIQUE DES IMAGES (LA SOLUTION DURABLE)
+# ==============================================================================
 def _save_uploaded_image(file_storage) -> str | None:
     if not file_storage or not file_storage.filename:
         return None
@@ -362,9 +366,36 @@ def _save_uploaded_image(file_storage) -> str | None:
     ext = file_storage.filename.rsplit(".", 1)[1].lower()
     if not _looks_like_image(file_storage.stream, ext):
         return None
-    safe_name = f"{secrets.token_hex(12)}.{ext}"
-    file_storage.save(UPLOAD_DIR / safe_name)
-    return f"uploads/{safe_name}"
+
+    safe_name = f"{secrets.token_hex(12)}.webp"
+    file_path = UPLOAD_DIR / safe_name
+
+    try:
+        # On ouvre l'image avec Pillow
+        img = Image.open(file_storage.stream)
+        
+        # On convertit en RGB (nécessaire pour le WebP si l'image a une transparence)
+        if img.mode in ("RGBA", "P"):
+            img = img.convert("RGB")
+            
+        # On redimensionne si l'image est trop grande (max 800px de large)
+        max_width = 800
+        if img.width > max_width:
+            ratio = max_width / img.width
+            new_height = int(img.height * ratio)
+            img = img.resize((max_width, new_height), Image.Resampling.LANCZOS)
+            
+        # On sauvegarde en WebP avec une bonne qualité (85)
+        img.save(file_path, "WEBP", quality=85, optimize=True)
+        
+        return f"uploads/{safe_name}"
+    except Exception as e:
+        app.logger.error(f"Erreur optimisation image : {e}")
+        # En cas d'échec, on sauvegarde le fichier original pour ne pas bloquer l'admin
+        fallback_name = f"{secrets.token_hex(12)}.{ext}"
+        file_storage.seek(0)
+        file_storage.save(UPLOAD_DIR / fallback_name)
+        return f"uploads/{fallback_name}"
 
 
 def _delete_uploaded_image_if_unused(db, image_rel: str):
