@@ -18,6 +18,27 @@
   {% endif %}
   
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=3">
+
+  {# --- BALISAGE STRUCTURÉ LOCALBUSINESS POUR GOOGLE --- #}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "LocalBusiness",
+    "name": "WATEX TELECOM",
+    "description": "Centrale d'achat B2B de matériel réseau, fibre optique et télécom à Dakar.",
+    "url": "https://watextelecom.com",
+    "telephone": "+221771434837",
+    "email": "contact@watextelecom.com",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Dakar",
+      "addressCountry": "SN"
+    },
+    "areaServed": "Dakar",
+    "priceRange": "FCFA"
+  }
+  </script>
+
   {% block extra_head %}{% endblock %}
 </head>
 <body>
