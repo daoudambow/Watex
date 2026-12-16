@@ -132,7 +132,7 @@ if not ADMIN_NOTIFY_EMAIL:
     )
 
 COMPANY = {
-    "name": os.environ.get("COMPANY_NAME", "").strip(),
+    "name": os.environ.get("COMPANY_NAME", "WATEX TELECOM").strip(),
     "legal_form": os.environ.get("COMPANY_LEGAL_FORM", "").strip(),
     "ninea": os.environ.get("COMPANY_NINEA", "").strip(),
     "rccm": os.environ.get("COMPANY_RCCM", "").strip(),
@@ -155,7 +155,7 @@ SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD") or os.environ.get("MAIL_PASSWORD
 SMTP_FROM = (
     os.environ.get("SMTP_FROM")
     or os.environ.get("MAIL_DEFAULT_SENDER")
-    or (f"WATEX <{SMTP_USER}>" if SMTP_USER else "WATEX <no-reply@watextelecom.com>")
+    or (f"WATEX TELECOM <{SMTP_USER}>" if SMTP_USER else "WATEX TELECOM <no-reply@watextelecom.com>")
 )
 SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "0").strip().lower() in {"1", "true", "yes"}
 MAIL_PROVIDER = os.environ.get("MAIL_PROVIDER", "smtp").strip().lower()
@@ -371,27 +371,18 @@ def _save_uploaded_image(file_storage) -> str | None:
     file_path = UPLOAD_DIR / safe_name
 
     try:
-        # On ouvre l'image avec Pillow
         img = Image.open(file_storage.stream)
-        
-        # On convertit en RGB (nécessaire pour le WebP si l'image a une transparence)
         if img.mode in ("RGBA", "P"):
             img = img.convert("RGB")
-            
-        # On redimensionne si l'image est trop grande (max 800px de large)
         max_width = 800
         if img.width > max_width:
             ratio = max_width / img.width
             new_height = int(img.height * ratio)
             img = img.resize((max_width, new_height), Image.Resampling.LANCZOS)
-            
-        # On sauvegarde en WebP avec une bonne qualité (85)
         img.save(file_path, "WEBP", quality=85, optimize=True)
-        
         return f"uploads/{safe_name}"
     except Exception as e:
         app.logger.error(f"Erreur optimisation image : {e}")
-        # En cas d'échec, on sauvegarde le fichier original pour ne pas bloquer l'admin
         fallback_name = f"{secrets.token_hex(12)}.{ext}"
         file_storage.seek(0)
         file_storage.save(UPLOAD_DIR / fallback_name)
@@ -551,7 +542,7 @@ def _send_via_brevo(to_email: str, subject: str, text_body: str, html_body: str 
     if not sender_email:
         raise RuntimeError("Expéditeur Brevo manquant (BREVO_SENDER_EMAIL).")
     payload = {
-        "sender": {"name": name or "WATEX", "email": sender_email},
+        "sender": {"name": name or "WATEX TELECOM", "email": sender_email},
         "to": [{"email": to_email}],
         "subject": subject,
         "textContent": text_body,
@@ -597,27 +588,27 @@ def _email_shell(inner_html: str) -> str:
     <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.6; max-width: 600px; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
         {inner_html}
         <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;">
-        <p style="font-size: 12px; color: #94a3b8; margin: 0;">WATEX Sénégal — {html.escape(CONTACT_EMAIL)} | WhatsApp : {html.escape(wa_display)}</p>
+        <p style="font-size: 12px; color: #94a3b8; margin: 0;">WATEX TELECOM Sénégal — {html.escape(CONTACT_EMAIL)} | WhatsApp : {html.escape(wa_display)}</p>
     </div>
     """
 
 
 def _verification_email_content(full_name: str, verify_url: str) -> tuple[str, str, str]:
-    subject = "Confirmation de votre compte Espace Pro — WATEX"
+    subject = "Confirmation de votre compte Espace Pro — WATEX TELECOM"
     wa_display, _wa_url = _format_whatsapp_display(WHATSAPP_NUMBER)
     text_body = (
         f"Bonjour {full_name},\n\n"
-        f"Bienvenue chez WATEX (West Africa Telecom Exchange) !\n"
+        f"Bienvenue chez WATEX TELECOM (West Africa Telecom Exchange) !\n"
         f"Veuillez confirmer votre adresse e-mail via ce lien (valable 30 min) :\n\n"
         f"{verify_url}\n\n"
-        f"Contact WATEX : {CONTACT_EMAIL} | WhatsApp : {wa_display}\n"
+        f"Contact WATEX TELECOM : {CONTACT_EMAIL} | WhatsApp : {wa_display}\n"
     )
     safe_name = html.escape(full_name)
     safe_url = html.escape(verify_url, quote=True)
     html_body = _email_shell(f"""
-        <h2 style="color: #0284c7; margin-top: 0;">Bienvenue chez WATEX</h2>
+        <h2 style="color: #0284c7; margin-top: 0;">Bienvenue chez WATEX TELECOM</h2>
         <p>Bonjour <strong>{safe_name}</strong>,</p>
-        <p>Votre compte professionnel a été créé sur <strong>WATEX (West Africa Telecom Exchange)</strong>.</p>
+        <p>Votre compte professionnel a été créé sur <strong>WATEX TELECOM (West Africa Telecom Exchange)</strong>.</p>
         <p>Pour finaliser l'activation de votre accès, cliquez sur le bouton ci-dessous :</p>
         <p style="margin: 25px 0;">
             <a href="{safe_url}" style="background: #0284c7; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">
@@ -645,10 +636,10 @@ def send_verification_email_async(to_email: str, full_name: str, verify_url: str
 
 
 def send_reset_email(to_email: str, full_name: str, reset_url: str):
-    subject = "Réinitialisation de votre mot de passe — WATEX"
+    subject = "Réinitialisation de votre mot de passe — WATEX TELECOM"
     text_body = (
         f"Bonjour {full_name},\n\n"
-        f"Vous avez demandé à réinitialiser votre mot de passe WATEX.\n"
+        f"Vous avez demandé à réinitialiser votre mot de passe WATEX TELECOM.\n"
         f"Cliquez sur ce lien (valable 1 heure, utilisable une seule fois) :\n\n{reset_url}\n\n"
         f"Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n"
     )
@@ -676,7 +667,7 @@ def notify_admin_new_quote(data: dict):
     if not ADMIN_NOTIFY_EMAIL:
         return
     body = (
-        f"Nouvelle demande de cotation WATEX — {data['reference']}\n\n"
+        f"Nouvelle demande de cotation WATEX TELECOM — {data['reference']}\n\n"
         f"Nom : {data['name']}\n"
         f"Entreprise : {data['company']}\n"
         f"Type de structure : {data['client_type'] or '-'}\n"
@@ -690,11 +681,11 @@ def notify_admin_new_quote(data: dict):
         f"Réponse promise : sous {QUOTE_SLA}.\n"
         f"Gérer : {APP_BASE_URL}/admin\n"
     )
-    _send_async(ADMIN_NOTIFY_EMAIL, f"[WATEX] {data['reference']} — {data['name']} ({data['company']})", body)
+    _send_async(ADMIN_NOTIFY_EMAIL, f"[WATEX TELECOM] {data['reference']} — {data['name']} ({data['company']})", body)
 
 
 def send_quote_confirmation_to_client(data: dict):
-    subject = f"Votre demande {data['reference']} a bien été reçue — WATEX"
+    subject = f"Votre demande {data['reference']} a bien été reçue — WATEX TELECOM"
     wa_display, _ = _format_whatsapp_display(WHATSAPP_NUMBER)
     text_body = (
         f"Bonjour {data['name']},\n\n"
@@ -863,7 +854,7 @@ def _page_not_found(_e):
 def _server_error(exc):
     app.logger.error(f"Erreur 500 : {exc}")
     return (
-        "<!DOCTYPE html><html lang='fr'><head><meta charset='UTF-8'><title>Erreur — WATEX</title>"
+        "<!DOCTYPE html><html lang='fr'><head><meta charset='UTF-8'><title>Erreur — WATEX TELECOM</title>"
         "<style>body{font-family:sans-serif;display:flex;align-items:center;justify-content:center;"
         "height:100vh;margin:0;background:#f8fafc;color:#0f172a;text-align:center}"
         "a{color:#0284c7;font-weight:bold;text-decoration:none}</style></head>"
@@ -1013,7 +1004,7 @@ def api_contact():
     name    = _clean_line(data.get("name"), 120)
     email   = _clean_line(data.get("email"), 160).lower()
     phone   = _clean_line(data.get("phone"), 40)
-    subject = _clean_line(data.get("subject"), 150) or "Nouveau message WATEX"
+    subject = _clean_line(data.get("subject"), 150) or "Nouveau message WATEX TELECOM"
     message = _clean(data.get("message"), 5000)
 
     if (data.get("website") or data.get("website_url_check") or "").strip():
@@ -1029,7 +1020,7 @@ def api_contact():
         "name": name,
         "email": email,
         "phone": phone,
-        "_subject": f"[WATEX] {subject}",
+        "_subject": f"[WATEX TELECOM] {subject}",
         "message": message,
     }
 
@@ -1186,7 +1177,7 @@ def quote_done():
     if not info:
         return redirect(url_for("quote"))
     _display, wa_url = _format_whatsapp_display(WHATSAPP_NUMBER)
-    wa_text = urllib.parse.quote(f"Bonjour WATEX, je viens d'envoyer la demande {info['ref']}.")
+    wa_text = urllib.parse.quote(f"Bonjour WATEX TELECOM, je viens d'envoyer la demande {info['ref']}.")
     return render_template(
         "devis_merci.html",
         reference=info["ref"],
