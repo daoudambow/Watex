@@ -982,7 +982,9 @@ def product_detail(product_id):
         "product_detail.html",
         product=product
     )
-
+@app.get("/about")
+def about():
+    return render_template("about.html")
 
 @app.get("/cgv")
 def cgv():
