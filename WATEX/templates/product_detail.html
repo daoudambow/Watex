@@ -1,0 +1,93 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} — WATEX TELECOM{% endblock %}
+
+{% block meta_description %}{{ product.description or product.name }}. Découvrez les caractéristiques de cet équipement réseau et télécom chez WATEX TELECOM. Demandez votre devis professionnel.{% endblock %}
+
+{% block og_title %}{{ product.name }} — WATEX TELECOM{% endblock %}
+{% block og_description %}{{ product.description or product.name }}. Demandez votre devis auprès de WATEX TELECOM.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">{{ product.category }}</span>
+    <h1>{{ product.name }}</h1>
+    <p>Équipement professionnel sélectionné par WATEX TELECOM.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <p><a href="{{ url_for('catalogue') }}">← Retour au catalogue</a></p>
+
+    <div class="product-detail">
+      <div class="product-detail-image">
+        <img
+          src="{{ url_for('static', filename='img/' ~ (product.image or 'mikrotik-rb5009.jpg')) }}"
+          alt="{{ product.name }}"
+          loading="lazy"
+        >
+      </div>
+
+      <div class="product-detail-info">
+        <span class="product-category">{{ product.category }}</span>
+        <h2>{{ product.name }}</h2>
+
+        {% if product.brand %}
+          <p><strong>Marque :</strong> {{ product.brand }}</p>
+        {% endif %}
+
+        {% if product.description %}
+          <p>{{ product.description }}</p>
+        {% endif %}
+
+        {% if product.etat %}
+          <p><strong>État :</strong> {{ product.etat }}</p>
+        {% endif %}
+
+        {% if product.price_from %}
+          <p class="price-from">
+            À partir de <strong>{{ product.price_from|fcfa }} FCFA</strong>
+            <small>(prix indicatif)</small>
+          </p>
+        {% else %}
+          <p>Prix : sur demande</p>
+        {% endif %}
+
+        {% if product.specs %}
+          <h3>Caractéristiques techniques</h3>
+          {% set spec_rows = (product.specs or '')|specs_list %}
+          {% if spec_rows %}
+            <ul class="spec-list">
+              {% for k, v in spec_rows %}
+                <li>
+                  {% if k %}<strong>{{ k }} :</strong>{% endif %}
+                  {{ v }}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p>{{ product.specs }}</p>
+          {% endif %}
+        {% endif %}
+
+        {% if product.datasheet_url %}
+          <p>
+            <a href="{{ product.datasheet_url }}" target="_blank" rel="noopener">
+              Consulter la fiche technique
+            </a>
+          </p>
+        {% endif %}
+
+        <a
+          href="{{ url_for('quote', product=product.name) }}"
+          class="btn primary"
+        >
+          Demander un devis
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

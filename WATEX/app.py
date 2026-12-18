@@ -962,9 +962,26 @@ def catalogue():
     )
 
 
-@app.get("/about")
-def about():
-    return render_template("about.html")
+@app.get("/produit/<int:product_id>")
+def product_detail(product_id):
+    db = get_db()
+    try:
+        row = db.execute(
+            "SELECT * FROM products WHERE id = ?",
+            (product_id,)
+        ).fetchone()
+
+        if row is None:
+            abort(404)
+
+        product = dict(row)
+    finally:
+        db.close()
+
+    return render_template(
+        "product_detail.html",
+        product=product
+    )
 
 
 @app.get("/cgv")

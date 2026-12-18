@@ -961,3 +961,47 @@ img, video, iframe, table, pre {
     max-height: 140px;
   }
 }
+
+/* Page détail produit WATEX */
+.product-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px;
+  align-items: start;
+  margin-top: 30px;
+}
+
+.product-detail-image {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 20px;
+}
+
+.product-detail-image img {
+  width: 100%;
+  height: auto;
+  max-height: 480px;
+  object-fit: contain;
+  display: block;
+}
+
+.product-detail-info h2 {
+  margin-top: 12px;
+}
+
+.product-detail-info p {
+  line-height: 1.7;
+}
+
+.product-detail-info .btn {
+  display: inline-block;
+  margin-top: 20px;
+}
+
+@media (max-width: 768px) {
+  .product-detail {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}

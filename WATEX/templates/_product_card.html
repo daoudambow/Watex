@@ -3,7 +3,11 @@
     <img src="{{ url_for('static', filename='img/' ~ (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}" loading="lazy">
   </div>
   <span class="product-category">{{ p.category }}</span>
-  <h3>{{ p.name }}</h3>
+  <h3>
+  <a href="{{ url_for('product_detail', product_id=p.id) }}">
+    {{ p.name }}
+  </a>
+</h3>
   <p>{{ p.description }}</p>
 
   {% set spec_rows = (p.specs or '')|specs_list %}
