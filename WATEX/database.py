@@ -182,6 +182,7 @@ NEW_COLUMNS = {
         ("price_from", "INTEGER"),
         ("specs", "TEXT DEFAULT ''"),
         ("datasheet_url", "TEXT DEFAULT ''"),
+        ("product_url", "TEXT DEFAULT ''"),
     ],
     "users": [
         ("is_verified", "INTEGER DEFAULT 0"),

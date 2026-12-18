@@ -37,6 +37,14 @@
     {% if p.datasheet_url %}
       <a href="{{ p.datasheet_url }}" target="_blank" rel="noopener" class="card-link">Fiche technique</a>
     {% endif %}
+    {% if p.product_url %}
+  <a href="{{ p.product_url }}"
+     target="_blank"
+     rel="noopener noreferrer"
+     class="card-link">
+    Site fabricant
+  </a>
+{% endif %}
     <a href="{{ url_for('quote', product=p.name) }}" class="card-link">Proforma &rarr;</a>
   </div>
 </article>

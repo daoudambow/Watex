@@ -1632,20 +1632,34 @@ def _product_form_values():
     return name, category, brand, badge, description
 
 
+
 def _extended_product_values() -> dict:
     out = {}
     if "etat" in request.form:
         etat = request.form.get("etat", "").strip()
         out["etat"] = etat if etat in PRODUCT_STATES else ""
+
     if "price_from" in request.form:
         digits = re.sub(r"\D", "", request.form.get("price_from", ""))
         out["price_from"] = int(digits) if digits else None
+
     if "specs" in request.form:
         out["specs"] = _clean(request.form.get("specs"), 3000)
+
     if "datasheet_url" in request.form:
         url = _clean_line(request.form.get("datasheet_url"), 500)
-        out["datasheet_url"] = url if url.startswith(("https://", "http://", "/static/")) else ""
+        out["datasheet_url"] = (
+            url if url.startswith(("https://", "http://", "/static/")) else ""
+        )
+
+    if "product_url" in request.form:
+        url = _clean_line(request.form.get("product_url"), 500)
+        out["product_url"] = (
+            url if url.startswith(("https://", "http://")) else ""
+        )
+
     return out
+
 
 
 @app.post("/admin/products/add")

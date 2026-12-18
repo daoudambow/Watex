@@ -1,3 +1,4 @@
+```html
 {% extends "base.html" %}
 {% block title %}Tableau de bord Admin | WATEX{% endblock %}
 
@@ -111,6 +112,7 @@
         </div>
       </div>
     {% else %}
+
       <!-- En-tête du tableau de bord -->
       <div class="admin-topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
@@ -136,7 +138,7 @@
         {% endfor %}
       {% endwith %}
 
-      <!-- Cartes statistiques (KPI) -->
+      <!-- Cartes statistiques -->
       <div class="row g-3 mb-4">
         <div class="col-6 col-lg-2">
           <div class="kpi-card-modern">
@@ -164,7 +166,7 @@
         </div>
         <div class="col-12 col-lg-3">
           <div class="kpi-card-modern">
-            <div class="kpi-label-sm">Connectés (< {{ active_window_minutes }} min)</div>
+            <div class="kpi-label-sm">Connectés (&lt; {{ active_window_minutes }} min)</div>
             <div class="kpi-num">
               {{ stats.online_users }}
               <span class="fs-6 fw-semibold text-muted">/ {{ stats.total_users }} inscrits</span>
@@ -343,6 +345,13 @@
               <label class="form-label fw-semibold">Description *</label>
               <textarea class="form-control" name="description" rows="2" required></textarea>
             </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Lien officiel du fabricant</label>
+              <input class="form-control" type="url" name="product_url"
+                     placeholder="https://www.fabricant.com/produit">
+            </div>
+
             <div class="col-12">
               <button class="btn btn-primary" type="submit">Ajouter au catalogue</button>
             </div>
@@ -396,6 +405,18 @@
                         <label class="form-label small fw-semibold">Description</label>
                         <textarea class="form-control form-control-sm" name="description" rows="2" required>{{ p.description }}</textarea>
                       </div>
+
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Lien officiel du fabricant</label>
+                        <input
+                          class="form-control form-control-sm"
+                          type="url"
+                          name="product_url"
+                          value="{{ p.product_url or '' }}"
+                          placeholder="https://www.fabricant.com/produit"
+                        >
+                      </div>
+
                       <div class="col-md-3">
                         <label class="form-label small fw-semibold">Remplacer la photo</label>
                         <input class="form-control form-control-sm" type="file" name="image_file" accept="image/*">
@@ -405,6 +426,7 @@
                       </div>
                     </div>
                   </form>
+
                   <form class="mt-2" method="post" action="{{ url_for('admin_delete_product', product_id=p.id) }}" onsubmit="return confirm('Supprimer ce produit ?');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button class="btn btn-sm btn-outline-danger" type="submit">Supprimer le produit</button>
@@ -417,8 +439,11 @@
           <p class="text-muted mb-0">Aucun produit dans le catalogue.</p>
         {% endif %}
       </section>
+
     {% endif %}
   </div>
 </div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 {% endblock %}
+```
