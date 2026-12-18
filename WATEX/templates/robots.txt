@@ -7,5 +7,5 @@ Disallow: /verify-email
 Disallow: /reinitialiser-mot-de-passe
 Disallow: /devis/merci
 Disallow: /api
-
+Disallow: /mot-de-passe-oublie
 Sitemap: {{ base_url }}/sitemap.xml
