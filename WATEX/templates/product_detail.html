@@ -1,4 +1,3 @@
-
 {% extends "base.html" %}
 
 {% block title %}{{ product.name }} — WATEX TELECOM{% endblock %}
@@ -23,10 +22,19 @@
 
     <div class="product-detail">
       <div class="product-detail-image">
+        {% set raw_img = (product.image or 'mikrotik-rb5009.jpg')|trim %}
+        {% if raw_img.startswith('/static/') %}
+          {% set img_src = raw_img %}
+        {% elif raw_img.startswith('static/') %}
+          {% set img_src = '/' ~ raw_img %}
+        {% elif raw_img.startswith('img/') %}
+          {% set img_src = url_for('static', filename=raw_img) %}
+        {% else %}
+          {% set img_src = url_for('static', filename='img/' ~ raw_img.lstrip('/')) %}
+        {% endif %}
         <img
-          src="{{ url_for('static', filename='img/' ~ (product.image or 'mikrotik-rb5009.jpg')) }}"
+          src="{{ img_src }}"
           alt="{{ product.name }}"
-          loading="lazy"
         >
       </div>
 
@@ -46,7 +54,7 @@
           <p><strong>État :</strong> {{ product.etat }}</p>
         {% endif %}
 
-        {% if product.price_from %}
+        {% if product.price_from and product.price_from > 0 %}
           <p class="price-from">
             À partir de <strong>{{ product.price_from|fcfa }} FCFA</strong>
             <small>(prix indicatif)</small>

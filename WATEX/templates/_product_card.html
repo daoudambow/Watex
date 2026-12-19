@@ -1,22 +1,32 @@
 <article class="product-card">
   <div class="product-thumb">
-    <img src="{{ url_for('static', filename='img/' ~ (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}" loading="lazy">
+    {% set raw_img = (p.image or 'mikrotik-rb5009.jpg')|trim %}
+    {% if raw_img.startswith('/static/') %}
+      {% set img_src = raw_img %}
+    {% elif raw_img.startswith('static/') %}
+      {% set img_src = '/' ~ raw_img %}
+    {% elif raw_img.startswith('img/') %}
+      {% set img_src = url_for('static', filename=raw_img) %}
+    {% else %}
+      {% set img_src = url_for('static', filename='img/' ~ raw_img.lstrip('/')) %}
+    {% endif %}
+    <img src="{{ img_src }}" alt="{{ p.name }}" loading="lazy">
   </div>
   <span class="product-category">{{ p.category }}</span>
   <h3>
-  <a href="{{ url_for('product_detail', product_id=p.id) }}">
-    {{ p.name }}
-  </a>
-</h3>
+    <a href="{{ url_for('product_detail', product_id=p.id) }}">
+      {{ p.name }}
+    </a>
+  </h3>
   <p>{{ p.description }}</p>
 
   {% set spec_rows = (p.specs or '')|specs_list %}
   {% if spec_rows %}
-  <ul class="spec-list">
-    {% for k, v in spec_rows[:4] %}
-      <li>{% if k %}<span>{{ k }}</span>{% endif %}{{ v }}</li>
-    {% endfor %}
-  </ul>
+    <ul class="spec-list">
+      {% for k, v in spec_rows[:4] %}
+        <li>{% if k %}<span>{{ k }}</span>{% endif %}{{ v }}</li>
+      {% endfor %}
+    </ul>
   {% endif %}
 
   <div class="card-meta">
@@ -28,8 +38,11 @@
     {% endif %}
   </div>
 
-  {% if p.price_from %}
-    <div class="price-from">À partir de <strong>{{ p.price_from|fcfa }} FCFA</strong> <small>(prix indicatif)</small></div>
+  {% if p.price_from and p.price_from > 0 %}
+    <div class="price-from">
+      À partir de <strong>{{ p.price_from|fcfa }} FCFA</strong>
+      <small>(prix indicatif)</small>
+    </div>
   {% endif %}
 
   <div class="card-footer">
@@ -38,13 +51,10 @@
       <a href="{{ p.datasheet_url }}" target="_blank" rel="noopener" class="card-link">Fiche technique</a>
     {% endif %}
     {% if p.product_url %}
-  <a href="{{ p.product_url }}"
-     target="_blank"
-     rel="noopener noreferrer"
-     class="card-link">
-    Site fabricant
-  </a>
-{% endif %}
+      <a href="{{ p.product_url }}" target="_blank" rel="noopener noreferrer" class="card-link">
+        Site fabricant
+      </a>
+    {% endif %}
     <a href="{{ url_for('quote', product=p.name) }}" class="card-link">Proforma &rarr;</a>
   </div>
 </article>
