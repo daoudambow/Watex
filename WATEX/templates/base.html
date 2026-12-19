@@ -69,7 +69,7 @@
           <a href="{{ url_for('services') }}">Services</a>
           <a href="{{ url_for('about') }}">À propos</a>
           <a href="{{ url_for('contact') }}">Contact</a>
-          <a href="{{ url_for('quote') }}" class="nav-cta">Demander un devis</a>
+          <a href="{{ url_for('quote') }}">Demander un devis</a>
           {% if current_user %}
             <span class="nav-user">{{ current_user.full_name }}</span>
             <form method="post" action="{{ url_for('logout') }}" style="display:inline;margin:0;">
