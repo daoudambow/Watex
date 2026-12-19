@@ -90,6 +90,7 @@
                   <small>{{ current_user.email }}</small>
                 </div>
                 <a href="{{ url_for('quote') }}">Mes demandes</a>
+                <a href="{{ url_for('account_settings') }}">Paramètres</a>
                 <a href="{{ url_for('contact') }}">Support</a>
                 <form method="post" action="{{ url_for('logout') }}" style="margin:0;">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
