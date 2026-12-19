@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Mon compte — WATEX TELECOM{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">MON COMPTE</span>
+    <h1>Paramètres du compte</h1>
+    <p>Modifiez vos informations personnelles et professionnelles.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container" style="max-width:720px;">
+
+    {% if current_user.is_verified == 0 %}
+    <div class="notice error">
+      Votre adresse e-mail n'est pas encore confirmée. Vérifiez votre boîte de réception.
+    </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('account_settings_update') }}" class="quote-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <h2 class="form-subtitle">Informations personnelles</h2>
+
+      <label>
+        Nom complet
+        <input type="text" name="full_name" value="{{ current_user.full_name }}" required>
+      </label>
+
+      <label>
+        Entreprise
+        <input type="text" name="company" value="{{ current_user.company or '' }}">
+      </label>
+
+      <label>
+        Téléphone
+        <input type="text" name="phone" value="{{ current_user.phone or '' }}">
+      </label>
+
+      <label>
+        E-mail
+        <input type="email" value="{{ current_user.email }}" disabled>
+      </label>
+      <p class="small-note">L'adresse e-mail ne peut pas être modifiée. Contactez-nous si nécessaire.</p>
+
+      <button type="submit" class="btn primary full">Enregistrer les modifications</button>
+    </form>
+
+    <div style="margin-top:24px; display:flex; gap:12px; flex-wrap:wrap;">
+      <a href="{{ url_for('quote') }}" class="btn secondary">Voir mes demandes</a>
+      <a href="{{ url_for('contact') }}" class="btn secondary">Contacter le support</a>
+    </div>
+
+  </div>
+</section>
+{% endblock %}

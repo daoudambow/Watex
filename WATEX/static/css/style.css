@@ -839,7 +839,7 @@ h1, h2, h3, p {
 .wa-float {
   position: fixed;
   bottom: 20px;
-  right: 20px;
+  right: 90px !important;
   background: #25D366;
   color: #fff;
   padding: 12px 18px;
@@ -854,7 +854,7 @@ h1, h2, h3, p {
 }
 
 /* ==========================================================================
-   Responsive
+   Responsive général
    ========================================================================== */
 @media (max-width: 850px) {
   .hero-grid,
@@ -869,19 +869,6 @@ h1, h2, h3, p {
 }
 
 @media (max-width: 600px) {
-  .nav-wrap {
-    align-items: flex-start;
-    flex-direction: column;
-    padding: 10px 0;
-  }
-  .site-header nav {
-    width: 100%;
-    overflow-x: auto;
-    padding: 8px 0 12px;
-    gap: 18px;
-    white-space: nowrap;
-    flex-wrap: nowrap;
-  }
   .category-grid,
   .product-grid,
   .form-row {
@@ -1005,6 +992,10 @@ img, video, iframe, table, pre {
     gap: 24px;
   }
 }
+
+/* ==========================================================================
+   Services
+   ========================================================================== */
 .service-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -1033,14 +1024,12 @@ img, video, iframe, table, pre {
   text-decoration: none;
   font-size: 14px;
 }
-/* Décalage du bouton WhatsApp pour ne pas chevaucher le chat */
-.wa-float {
-  right: 90px !important;
-}
+
 /* ==========================================================================
-   Menu burger mobile
+   Menu burger mobile + compte utilisateur
    ========================================================================== */
 
+/* Burger caché sur desktop */
 .nav-burger {
   display: none;
   background: transparent;
@@ -1058,7 +1047,7 @@ img, video, iframe, table, pre {
   border-radius: 2px;
 }
 
-/* Bloc compte connecté */
+/* Bloc compte (desktop) */
 .nav-account { position: relative; margin-left: 8px; }
 .nav-account-toggle {
   display: inline-flex;
@@ -1127,6 +1116,7 @@ img, video, iframe, table, pre {
 .nav-account-logout { color: #b91c1c; }
 .nav-account-logout:hover { background: #fef2f2; color: #b91c1c; }
 
+/* Mobile : burger visible, menu en panneau latéral */
 @media (max-width: 700px) {
   .nav-wrap {
     flex-direction: row;

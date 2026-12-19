@@ -1,3 +1,10 @@
+# ==============================================================================
+# WATEX TELECOM — Application Flask
+# Point d'entrée : app.py
+# Base de données : Neon PostgreSQL (prod) ou SQLite (dev)
+# Déploiement : Render
+# ==============================================================================
+
 import csv
 import html
 import io
@@ -49,6 +56,7 @@ from database import get_db, init_db
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
+# Détecte si on tourne sur Render ou en production
 IS_PRODUCTION = os.environ.get("FLASK_ENV") == "production" or bool(os.environ.get("RENDER"))
 
 app = Flask(
@@ -57,6 +65,7 @@ app = Flask(
     static_folder=str(BASE_DIR / "static"),
 )
 
+# ProxyFix : nécessaire derrière un reverse proxy (Render)
 PROXY_COUNT = int(os.environ.get("PROXY_COUNT", "1" if IS_PRODUCTION else "0"))
 if PROXY_COUNT > 0:
     app.wsgi_app = ProxyFix(
@@ -66,6 +75,7 @@ if PROXY_COUNT > 0:
         x_host=PROXY_COUNT,
     )
 
+# --- Clé secrète (sessions, tokens) ---
 _secret = os.environ.get("SECRET_KEY")
 if not _secret:
     if IS_PRODUCTION:
@@ -80,18 +90,21 @@ if not _secret:
     )
 app.secret_key = _secret
 
+# --- Configuration des sessions ---
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=IS_PRODUCTION,
     PERMANENT_SESSION_LIFETIME=timedelta(days=7),
-    MAX_CONTENT_LENGTH=6 * 1024 * 1024,
+    MAX_CONTENT_LENGTH=6 * 1024 * 1024,  # 6 Mo max par upload
 )
 
+# --- Upload d'images ---
 UPLOAD_DIR = BASE_DIR / "static" / "img" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
+# --- Administration ---
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME") or os.environ.get("ADMIN_USER") or "admin"
 
 _login_path_env = os.environ.get("ADMIN_LOGIN_PATH", "").strip().strip("/")
@@ -122,6 +135,7 @@ else:
             "Définissez ADMIN_PASSWORD pour tester en local."
         )
 
+# --- Coordonnées de contact ---
 WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "+221771434837")
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@watextelecom.com")
 ADMIN_NOTIFY_EMAIL = os.environ.get("ADMIN_NOTIFY_EMAIL", "").strip()
@@ -130,6 +144,7 @@ if not ADMIN_NOTIFY_EMAIL:
         "ADMIN_NOTIFY_EMAIL non défini : vous ne serez PAS prévenu par e-mail des nouvelles demandes."
     )
 
+# --- Infos de l'entreprise (variables d'environnement, modifiables sans toucher au code) ---
 COMPANY = {
     "name": os.environ.get("COMPANY_NAME", "WATEX TELECOM").strip(),
     "legal_form": os.environ.get("COMPANY_LEGAL_FORM", "").strip(),
@@ -146,6 +161,7 @@ COMPANY = {
 QUOTE_SLA = os.environ.get("QUOTE_SLA", "2 heures ouvrées").strip()
 SHOW_ACCOUNTS = os.environ.get("SHOW_ACCOUNTS", "1").strip().lower() in {"1", "true", "yes"}
 
+# --- E-mail (SMTP ou Brevo) ---
 SMTP_HOST = os.environ.get("SMTP_HOST") or os.environ.get("MAIL_SERVER") or "smtp.gmail.com"
 SMTP_PORT = int(os.environ.get("SMTP_PORT") or os.environ.get("MAIL_PORT") or 587)
 SMTP_USER = os.environ.get("SMTP_USER") or os.environ.get("MAIL_USERNAME") or ""
@@ -163,26 +179,30 @@ APP_BASE_URL = os.environ.get("APP_BASE_URL", "https://watextelecom.com").strip(
 
 ALLOW_INLINE_VERIFY = os.environ.get("ALLOW_INLINE_VERIFY", "0").strip().lower() in {"1", "true", "yes"}
 
+# --- Tokens (vérification email, reset mot de passe) ---
 EMAIL_TOKEN_SALT = "watex-email-verify-v1"
-EMAIL_TOKEN_MAX_AGE = 1800
+EMAIL_TOKEN_MAX_AGE = 1800      # 30 min
 RESET_TOKEN_SALT = "watex-password-reset-v1"
-RESET_TOKEN_MAX_AGE = 3600
-ACTIVE_WINDOW_MINUTES = 15
+RESET_TOKEN_MAX_AGE = 3600      # 1 h
+ACTIVE_WINDOW_MINUTES = 15      # "en ligne" si vu il y a < 15 min
 MIN_PASSWORD_LENGTH = 10
 MAX_QUOTE_LINES = 15
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
+# --- Badges affichés sur les cartes produit ---
 BADGE_CATALOG = {
     "stock_dakar": {"label": "Stock Dakar (24h)", "css": "badge-dakar"},
     "express_europe": {"label": "Express Europe (5-7j)", "css": "badge-europe"},
     "grade_a": {"label": "Reconditionné testé · garantie 6 mois", "css": "badge-grade"},
 }
 
+# --- États possibles d'un produit ---
 PRODUCT_STATES = {
     "neuf": "Neuf",
     "reconditionne": "Reconditionné testé",
 }
 
+# --- Catégories connues (affichées même si vides) ---
 KNOWN_CATEGORIES = [
     {"name": "Routage & switching", "icon": "⇄", "desc": "Routeurs cœur, switches managés PoE+ et équipements d'accès."},
     {"name": "Fibre optique & FTTH", "icon": "◈", "desc": "Soudeuses, OTDR, câbles fibre et modules SFP/SFP+."},
@@ -192,6 +212,7 @@ KNOWN_CATEGORIES = [
     {"name": "Sécurité & accès", "icon": "🛡", "desc": "Caméras IP PoE et équipements de sécurité réseau."},
 ]
 
+# --- Statuts et options des demandes de devis ---
 QUOTE_STATUSES = ["Nouveau", "En cours", "Envoyé", "Archivé"]
 QUOTE_CLIENT_TYPES = [
     "Fournisseur d'accès / opérateur",
@@ -212,13 +233,11 @@ QUOTE_CONDITIONS = [
     "Reconditionné uniquement",
 ]
 
+# --- Variables globales internes ---
 _DB_INITIALIZED = False
 _DB_INIT_LOCK = threading.Lock()
-
 _DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_hex(16))
-
 FORMSPREE_ENDPOINT = os.environ.get("FORMSPREE_ENDPOINT", "").strip()
-
 _RATE_CLEAN_INTERVAL = 300
 _rate_last_clean = 0.0
 
@@ -227,6 +246,7 @@ _rate_last_clean = 0.0
 # OUTILS
 # ==============================================================================
 def ensure_db_initialized():
+    """Initialise la base une seule fois au démarrage."""
     global _DB_INITIALIZED
     if _DB_INITIALIZED:
         return
@@ -247,6 +267,7 @@ def ensure_db_initialized():
 
 
 def _rate_limited(key: str, limit: int, window_seconds: int) -> bool:
+    """Retourne True si la clé a dépassé le quota dans la fenêtre donnée."""
     global _rate_last_clean
     now = time.time()
     cutoff = now - window_seconds
@@ -339,6 +360,7 @@ def _allowed_file(filename: str) -> bool:
 
 
 def _looks_like_image(stream, ext: str) -> bool:
+    """Vérifie les magic bytes du fichier (évite les faux .jpg)."""
     head = stream.read(16)
     stream.seek(0)
     if ext in ("jpg", "jpeg"):
@@ -353,6 +375,7 @@ def _looks_like_image(stream, ext: str) -> bool:
 
 
 def _save_uploaded_image(file_storage) -> str | None:
+    """Redimensionne et convertit l'image en WebP pour économiser de la bande passante."""
     if not file_storage or not file_storage.filename:
         return None
     if not _allowed_file(file_storage.filename):
@@ -399,6 +422,7 @@ def _delete_uploaded_image_if_unused(db, image_rel: str):
 
 
 def _csv_safe(value) -> str:
+    """Protège contre l'injection CSV (formules Excel)."""
     text = "" if value is None else str(value)
     if text and text[0] in "=+-@\t\r":
         return "'" + text
@@ -447,6 +471,7 @@ def _validate_password(password: str) -> str | None:
     return None
 
 
+# --- Cache des catégories actives (rafraîchi toutes les 60 s) ---
 _CAT_CACHE = {"ts": 0.0, "data": None}
 
 
@@ -476,8 +501,10 @@ def _invalidate_category_cache():
     _CAT_CACHE["data"] = None
 
 
+# --- Filtres Jinja personnalisés ---
 @app.template_filter("fcfa")
 def fcfa_filter(value):
+    """Formate un entier en FCFA avec espaces : 185000 -> '185 000'."""
     try:
         return f"{int(value):,}".replace(",", " ")
     except (TypeError, ValueError):
@@ -486,6 +513,7 @@ def fcfa_filter(value):
 
 @app.template_filter("specs_list")
 def specs_list_filter(text):
+    """Découpe un bloc 'Clé: Valeur' en paires (k, v)."""
     pairs = []
     for line in (text or "").splitlines():
         line = line.strip()
@@ -657,6 +685,7 @@ def _format_items_text(items: list) -> str:
 
 
 def notify_admin_new_quote(data: dict):
+    """Prévient l'admin d'une nouvelle demande de cotation."""
     if not ADMIN_NOTIFY_EMAIL:
         return
     body = (
@@ -678,6 +707,7 @@ def notify_admin_new_quote(data: dict):
 
 
 def send_quote_confirmation_to_client(data: dict):
+    """Envoie au client la confirmation de sa demande avec sa référence."""
     subject = f"Votre demande {data['reference']} a bien été reçue — WATEX TELECOM"
     wa_display, _ = _format_whatsapp_display(WHATSAPP_NUMBER)
     text_body = (
@@ -755,6 +785,7 @@ def _verify_admin_password(password: str) -> bool:
 # ==============================================================================
 @app.before_request
 def _before_request():
+    """Vérifie CSRF, charge l'utilisateur courant, initialise la base."""
     if request.endpoint in {"static", "healthz", "robots_txt", "sitemap_xml"}:
         return None
 
@@ -799,6 +830,7 @@ def _before_request():
 
 @app.after_request
 def _security_headers(resp):
+    """Ajoute les en-têtes de sécurité HTTP."""
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -859,6 +891,7 @@ def _server_error(exc):
 
 @app.context_processor
 def inject_globals():
+    """Variables disponibles dans tous les templates."""
     return {
         "csrf_token": lambda: session.get("csrf_token", ""),
         "current_user": getattr(g, "current_user", None),
@@ -1065,6 +1098,8 @@ def confidentialite():
 @app.get("/contact")
 def contact():
     return render_template("contact.html")
+
+
 @app.get("/services")
 def services():
     return render_template("services.html")
@@ -1090,6 +1125,7 @@ def api_contact():
     subject = _clean_line(data.get("subject"), 150) or "Nouveau message WATEX TELECOM"
     message = _clean(data.get("message"), 5000)
 
+    # Honeypot anti-robot
     if (data.get("website") or data.get("website_url_check") or "").strip():
         app.logger.warning(f"Robot bloqué (contact) : IP={_mask_ip(_client_ip())}")
         return jsonify({"ok": True, "message": "Message envoyé."}), 200
@@ -1139,6 +1175,7 @@ _WX_STOPWORDS = {
 
 
 def _wx_fold(text: str) -> str:
+    """Supprime les accents et met en minuscule."""
     norm = unicodedata.normalize("NFD", (text or "").lower())
     return "".join(ch for ch in norm if unicodedata.category(ch) != "Mn")
 
@@ -1157,6 +1194,7 @@ def _wx_wa_url(text: str = "") -> str:
 
 
 def _wx_topics() -> list[dict]:
+    """Réponses pré-écrites pour les questions fréquentes."""
     wa_display, _ = _format_whatsapp_display(WHATSAPP_NUMBER)
     wa_url = _wx_wa_url()
     actions_wa = [{"label": "WhatsApp Dakar", "url": wa_url}] if wa_url else []
@@ -1234,6 +1272,7 @@ def _wx_row_dict(row) -> dict:
 
 
 def _wx_search_products(tokens: list[str]) -> list[dict]:
+    """Recherche dans la table products par mots-clés, avec scoring."""
     if not tokens:
         return []
     db = get_db()
@@ -1278,6 +1317,7 @@ def _wx_search_products(tokens: list[str]) -> list[dict]:
 
 
 def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | None:
+    """Reformulation par OpenAI (optionnel, seulement si OPENAI_API_KEY est défini)."""
     api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
     if not api_key:
         return None
@@ -1347,6 +1387,7 @@ def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | No
 
 @app.post("/api/chat")
 def api_chat():
+    """Endpoint du widget de chat : retourne reply + produits + actions."""
     if _rate_limited(f"chat:{_client_ip()}", 40, 600):
         return jsonify({"ok": False, "error": "Trop de requêtes. Réessayez ou passez par WhatsApp."}), 429
 
@@ -1478,6 +1519,7 @@ def quote():
     }
 
     if is_post:
+        # Honeypot anti-robot
         if request.form.get("website_url_check", "").strip() or request.form.get("website", "").strip():
             app.logger.warning(f"Robot bloqué par le honeypot (devis) : IP={_mask_ip(_client_ip())}")
             flash("Votre demande de cotation a été transmise avec succès.", "success")
@@ -1731,7 +1773,44 @@ def logout():
     return redirect(url_for("index"))
 
 
-# --- Mot de passe oublié -----------------------------------------------------
+# --- Paramètres du compte client (NOUVEAU) ---
+@app.get("/parametres")
+def account_settings():
+    """Page de paramètres du compte client (accessible seulement connecté)."""
+    if not getattr(g, "current_user", None):
+        return redirect(url_for("login", next="/parametres"))
+    return render_template("account_settings.html", user=g.current_user)
+
+
+@app.post("/parametres")
+def account_settings_update():
+    """Mise à jour des informations du compte client."""
+    user = getattr(g, "current_user", None)
+    if not user:
+        return redirect(url_for("login", next="/parametres"))
+
+    full_name = _clean_line(request.form.get("full_name"), 120)
+    company = _clean_line(request.form.get("company"), 160)
+    phone = _clean_line(request.form.get("phone"), 40)
+
+    if not full_name:
+        flash("Le nom complet est obligatoire.", "error")
+        return redirect(url_for("account_settings"))
+
+    db = get_db()
+    try:
+        db.execute(
+            "UPDATE users SET full_name = ?, company = ?, phone = ? WHERE id = ?",
+            (full_name, company, phone, user["id"]),
+        )
+        db.commit()
+    finally:
+        db.close()
+    flash("Vos informations ont été mises à jour.", "success")
+    return redirect(url_for("account_settings"))
+
+
+# --- Mot de passe oublié ---
 @app.route("/mot-de-passe-oublie", methods=["GET", "POST"])
 def forgot_password():
     if request.method == "POST":
@@ -2078,6 +2157,9 @@ def admin_delete_product(product_id: int):
     return redirect(url_for("admin_dashboard"))
 
 
+# ==============================================================================
+# POINT D'ENTRÉE LOCAL (développement uniquement)
+# ==============================================================================
 if __name__ == "__main__":
     ensure_db_initialized()
     port = int(os.environ.get("PORT", "5000"))
