@@ -1033,3 +1033,7 @@ img, video, iframe, table, pre {
   text-decoration: none;
   font-size: 14px;
 }
+/* Décalage du bouton WhatsApp pour ne pas chevaucher le chat */
+.wa-float {
+  right: 90px !important;
+}
