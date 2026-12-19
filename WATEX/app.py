@@ -13,6 +13,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import requests
+import unicodedata
+from flask import jsonify, request, url_for
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
@@ -1060,7 +1062,198 @@ def api_contact():
     app.logger.error(f"Formspree HTTP {resp.status_code} (message rejeté).")
     return jsonify({"ok": False, "error": "Erreur côté service de contact."}), 502
 
+# ==============================================================================
+# CHAT WATEX TELECOM (Règles + recherche catalogue Neon)
+# ==============================================================================
+_WX_STOPWORDS = {
+    "de", "du", "la", "le", "les", "un", "une", "des", "et", "en", "au", "aux",
+    "ou", "je", "tu", "il", "on", "ce", "cet", "cette", "ces", "ca", "me", "te",
+    "se", "ne", "ni", "si", "pour", "sur", "avec", "sans", "que", "qui", "quoi",
+    "dans", "par", "pas", "plus", "est", "sont", "avez", "avoir", "etre", "vous",
+    "nous", "cherche", "veux", "besoin", "svp", "merci", "comment", "combien",
+    "materiel", "equipement", "produit", "produits", "watex", "telecom",
+}
 
+
+def _wx_fold(text: str) -> str:
+    norm = unicodedata.normalize("NFD", (text or "").lower())
+    return "".join(ch for ch in norm if unicodedata.category(ch) != "Mn")
+
+
+def _wx_has_token(haystack: str, token: str) -> bool:
+    if len(token) <= 3:
+        return re.search(rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", haystack) is not None
+    return token in haystack
+
+
+def _wx_wa_url(text: str = "") -> str:
+    _display, wa_url = _format_whatsapp_display(WHATSAPP_NUMBER)
+    if not wa_url:
+        return ""
+    return f"{wa_url}?text={urllib.parse.quote(text)}" if text else wa_url
+
+
+def _wx_topics() -> list[dict]:
+    wa_display, _ = _format_whatsapp_display(WHATSAPP_NUMBER)
+    wa_url = _wx_wa_url()
+    actions_wa = [{"label": "WhatsApp Dakar", "url": wa_url}] if wa_url else []
+
+    place_parts = []
+    if COMPANY.get("address"):
+        place_parts.append(f"Adresse : {COMPANY['address']}.")
+    if COMPANY.get("hours"):
+        place_parts.append(f"Horaires : {COMPANY['hours']}.")
+    place_reply = " ".join(place_parts) if place_parts else f"Écrivez-nous sur WhatsApp au {wa_display}."
+
+    return [
+        {
+            "name": "greeting",
+            "keys": {"bonjour", "salut", "bonsoir", "hello", "coucou"},
+            "reply": "Bonjour ! Cherchez-vous un équipement (Cisco, MikroTik, Ubiquiti, Hikvision, Dahua, ZKTeco) ou une info proforma ?",
+            "actions": [],
+        },
+        {
+            "name": "delivery",
+            "keys": {"livraison", "livrer", "delai", "expedition", "transport", "dakar"},
+            "reply": "Livraison à Dakar : 24 h si en stock local, 5 à 7 jours en express Europe selon la fiche produit.",
+            "actions": [{"label": "Demander une proforma", "url": url_for("quote")}],
+        },
+        {
+            "name": "warranty",
+            "keys": {"garantie", "garanti", "reconditionne", "neuf", "sav", "retour"},
+            "reply": "Garantie 6 mois sur nos équipements. L'état (neuf ou reconditionné) est précisé sur chaque fiche.",
+            "actions": [{"label": "Voir les CGV", "url": url_for("cgv")}],
+        },
+        {
+            "name": "quote",
+            "keys": {"prix", "tarif", "devis", "proforma", "cotation", "facture", "ninea", "tva"},
+            "reply": f"Facture proforma avec NINEA et TVA sous {QUOTE_SLA}. Indiquez la référence et la quantité.",
+            "actions": [{"label": "Demander une proforma", "url": url_for("quote")}],
+        },
+        {
+            "name": "contact",
+            "keys": {"whatsapp", "contact", "conseiller", "telephone", "email", "joindre"},
+            "reply": f"Contact direct : WhatsApp {wa_display} ou e-mail {CONTACT_EMAIL}.",
+            "actions": actions_wa + [{"label": "Page contact", "url": url_for("contact")}],
+        },
+        {
+            "name": "place",
+            "keys": {"adresse", "horaire", "horaires", "ouvert", "localisation", "showroom"},
+            "reply": place_reply,
+            "actions": actions_wa,
+        },
+    ]
+
+
+def _wx_row_dict(row) -> dict:
+    if isinstance(row, dict):
+        return row
+    try:
+        return dict(row)
+    except Exception:
+        cols = ("id", "name", "brand", "category", "description", "badge")
+        return {cols[i]: row[i] for i in range(min(len(cols), len(row)))}
+
+
+def _wx_search_products(tokens: list[str]) -> list[dict]:
+    if not tokens:
+        return []
+    db = get_db()
+    try:
+        raw_rows = db.execute(
+            "SELECT id, name, brand, category, description, badge FROM products ORDER BY id ASC"
+        ).fetchall()
+        rows = [_wx_row_dict(r) for r in raw_rows]
+    finally:
+        db.close()
+
+    scored = []
+    for row in rows:
+        name_f = _wx_fold(row.get("name"))
+        brand_f = _wx_fold(row.get("brand"))
+        other_f = _wx_fold(f"{row.get('category') or ''} {row.get('description') or ''}")
+        score = 0
+        for tok in tokens:
+            if _wx_has_token(name_f, tok):
+                score += 3
+            elif _wx_has_token(brand_f, tok):
+                score += 2
+            elif _wx_has_token(other_f, tok):
+                score += 1
+        if score:
+            scored.append((score, row))
+
+    scored.sort(key=lambda item: (-item[0], item[1]["id"]))
+    out = []
+    for _score, row in scored[:4]:
+        badge = row.get("badge") or ""
+        out.append(
+            {
+                "name": row["name"],
+                "badge": badge,
+                "badge_label": BADGE_CATALOG.get(badge, {}).get("label", ""),
+                "url": url_for("product_detail", product_id=row["id"]),
+                "quote_url": url_for("quote", product=row["name"]),
+            }
+        )
+    return out
+
+
+@app.post("/api/chat")
+def api_chat():
+    if _rate_limited(f"chat:{_client_ip()}", 40, 600):
+        return jsonify({"ok": False, "error": "Trop de requêtes. Réessayez ou passez par WhatsApp."}), 429
+
+    payload = request.get_json(silent=True) or {}
+    message = _clean_line(payload.get("message"), 300)
+    if not message:
+        return jsonify({"ok": False, "error": "Message vide."}), 400
+
+    folded = _wx_fold(message)
+    topics = _wx_topics()
+    matched = [t for t in topics if any(k in folded for k in t["keys"])]
+    if len(matched) > 1:
+        matched = [t for t in matched if t["name"] != "greeting"]
+    matched = matched[:2]
+
+    all_keys = set().union(*(t["keys"] for t in topics))
+    raw_tokens = [tok.strip(".-") for tok in re.findall(r"[a-z0-9][a-z0-9+\-\.]*", folded)]
+    tokens = []
+    for tok in raw_tokens:
+        if len(tok) < 2 or tok in _WX_STOPWORDS or tok in all_keys:
+            continue
+        if tok not in tokens:
+            tokens.append(tok)
+    tokens = tokens[:6]
+
+    products = _wx_search_products(tokens)
+    parts = [t["reply"] for t in matched]
+    actions = []
+    for t in matched:
+        for act in t["actions"]:
+            if act["url"] and act not in actions:
+                actions.append(act)
+
+    if products:
+        parts.append("Références trouvées au catalogue :")
+    elif tokens and not matched:
+        parts.append(f"Aucune fiche exacte pour « {message} ». Demandez une proforma, réponse sous {QUOTE_SLA}.")
+        actions.append({"label": "Demander cette référence", "url": url_for("quote", product=message)})
+        wa = _wx_wa_url(f"Bonjour WATEX TELECOM, je cherche : {message[:150]}")
+        if wa:
+            actions.append({"label": "WhatsApp", "url": wa})
+    elif not matched:
+        parts.append("Je peux chercher un produit, préciser la garantie, la livraison Dakar ou ouvrir une proforma.")
+        wa = _wx_wa_url()
+        if wa:
+            actions.append({"label": "WhatsApp", "url": wa})
+
+    return jsonify({
+        "ok": True,
+        "reply": " ".join(parts),
+        "products": products,
+        "actions": actions[:3],
+    })
 # ==============================================================================
 # DEMANDE DE COTATION
 # ==============================================================================

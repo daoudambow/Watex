@@ -1,0 +1,181 @@
+{% set wa_digits = (whatsapp_number or '')|replace('+', '')|replace(' ', '') %}
+<div id="wx-chat" class="wx-chat" data-endpoint="{{ url_for('api_chat') }}">
+  <button type="button" class="wx-toggle" aria-expanded="false" aria-controls="wx-panel">
+    Chat WATEX
+  </button>
+
+  <section id="wx-panel" class="wx-panel" role="dialog" aria-label="Assistant WATEX TELECOM" hidden>
+    <header class="wx-head">
+      <div>
+        <strong>WATEX TELECOM</strong>
+        <small>Catalogue & proforma sous {{ quote_sla or '2 h' }}</small>
+      </div>
+      <button type="button" class="wx-close" aria-label="Fermer">×</button>
+    </header>
+
+    <div class="wx-log" role="log" aria-live="polite"></div>
+
+    <div class="wx-chips">
+      <button type="button" data-msg="Je veux une proforma">Proforma</button>
+      <button type="button" data-msg="Livraison Dakar">Livraison</button>
+      <button type="button" data-msg="ZKTeco C3-200">Contrôle accès</button>
+      <button type="button" data-msg="Dahua NVR">Vidéo NVR</button>
+    </div>
+
+    <form class="wx-form" autocomplete="off">
+      <input type="text" name="message" maxlength="300" placeholder="Ex : Hikvision, Cisco, proforma…" required>
+      <button type="submit">Envoyer</button>
+    </form>
+
+    {% if wa_digits %}
+      <a class="wx-wa" href="https://wa.me/{{ wa_digits }}" target="_blank" rel="noopener">Conseiller WhatsApp</a>
+    {% endif %}
+  </section>
+</div>
+
+<style>
+  .wx-chat { position: fixed; right: 16px; bottom: 16px; z-index: 1000; font-family: inherit; }
+  .wx-toggle { border: 0; border-radius: 999px; padding: 12px 18px; background: #0f172a; color: #fff; font-weight: 600; cursor: pointer; box-shadow: 0 10px 26px rgba(15,23,42,.25); }
+  .wx-chat.is-open .wx-toggle { display: none; }
+  .wx-panel { width: min(370px, calc(100vw - 32px)); max-height: min(540px, calc(100dvh - 32px)); display: flex; flex-direction: column; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; box-shadow: 0 18px 44px rgba(15,23,42,.22); }
+  .wx-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: #0f172a; color: #fff; }
+  .wx-head small { display: block; color: #cbd5e1; }
+  .wx-close { border: 0; background: transparent; color: #fff; font-size: 22px; cursor: pointer; }
+  .wx-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .wx-msg { max-width: 88%; padding: 9px 12px; border-radius: 12px; font-size: 14px; white-space: pre-wrap; }
+  .wx-bot { align-self: flex-start; background: #f1f5f9; color: #0f172a; }
+  .wx-user { align-self: flex-end; background: #0284c7; color: #fff; }
+  .wx-cards { display: flex; flex-direction: column; gap: 6px; }
+  .wx-card { border: 1px solid #e2e8f0; border-left: 4px solid #0284c7; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .wx-card a { font-size: 13px; font-weight: 600; color: #0369a1; text-decoration: none; }
+  .wx-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wx-actions a { font-size: 12px; font-weight: 600; padding: 6px 10px; border: 1px solid #0284c7; border-radius: 999px; color: #0369a1; text-decoration: none; }
+  .wx-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
+  .wx-chips button { border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+  .wx-form { display: flex; border-top: 1px solid #e2e8f0; }
+  .wx-form input { flex: 1; border: 0; padding: 10px 12px; outline: none; }
+  .wx-form button { border: 0; background: #0284c7; color: #fff; padding: 0 14px; font-weight: 600; cursor: pointer; }
+  .wx-wa { display: block; text-align: center; padding: 8px; font-size: 13px; background: #f8fafc; border-top: 1px solid #e2e8f0; color: #0f172a; text-decoration: none; }
+</style>
+
+<script>
+(() => {
+  const root = document.getElementById("wx-chat");
+  if (!root) return;
+  const endpoint = root.dataset.endpoint;
+  const toggle = root.querySelector(".wx-toggle");
+  const panel = root.querySelector(".wx-panel");
+  const closeBtn = root.querySelector(".wx-close");
+  const log = root.querySelector(".wx-log");
+  const form = root.querySelector(".wx-form");
+  const input = form.querySelector("input");
+  const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
+  let busy = false;
+  let greeted = false;
+
+  const safeUrl = (u) => typeof u === "string" && ((u.startsWith("/") && !u.startsWith("//")) || u.startsWith("https://wa.me/"));
+
+  const addMsg = (role, text) => {
+    const el = document.createElement("div");
+    el.className = `wx-msg wx-${role}`;
+    el.textContent = text;
+    log.appendChild(el);
+    log.scrollTop = log.scrollHeight;
+    return el;
+  };
+
+  const addProducts = (items) => {
+    if (!Array.isArray(items) || !items.length) return;
+    const wrap = document.createElement("div");
+    wrap.className = "wx-cards";
+    items.forEach((p) => {
+      if (!safeUrl(p.url)) return;
+      const card = document.createElement("div");
+      card.className = "wx-card";
+      const link = document.createElement("a");
+      link.href = p.url;
+      link.textContent = p.name + (p.badge_label ? ` — ${p.badge_label}` : "");
+      card.appendChild(link);
+      if (safeUrl(p.quote_url)) {
+        const q = document.createElement("a");
+        q.href = p.quote_url;
+        q.textContent = "Demander une proforma →";
+        card.appendChild(q);
+      }
+      wrap.appendChild(card);
+    });
+    log.appendChild(wrap);
+  };
+
+  const addActions = (items) => {
+    if (!Array.isArray(items) || !items.length) return;
+    const wrap = document.createElement("div");
+    wrap.className = "wx-actions";
+    items.forEach((a) => {
+      if (!safeUrl(a.url)) return;
+      const link = document.createElement("a");
+      link.href = a.url;
+      link.textContent = a.label;
+      if (a.url.startsWith("https://wa.me/")) { link.target = "_blank"; link.rel = "noopener"; }
+      wrap.appendChild(link);
+    });
+    log.appendChild(wrap);
+  };
+
+  async function send(text) {
+    const msg = (text || "").trim();
+    if (!msg || busy) return;
+    busy = true;
+    addMsg("user", msg);
+    const wait = addMsg("bot", "…");
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify({ message: msg }),
+      });
+      const data = await res.json().catch(() => ({}));
+      wait.remove();
+      if (res.ok && data.ok) {
+        addMsg("bot", data.reply || "");
+        addProducts(data.products);
+        addActions(data.actions);
+      } else {
+        addMsg("bot", data.error || "Réponse indisponible pour le moment.");
+      }
+    } catch {
+      wait.remove();
+      addMsg("bot", "Connexion impossible. Utilisez le formulaire proforma ou WhatsApp.");
+    } finally {
+      busy = false;
+      log.scrollTop = log.scrollHeight;
+      input.focus();
+    }
+  }
+
+  const openPanel = () => {
+    root.classList.add("is-open");
+    panel.hidden = false;
+    toggle.setAttribute("aria-expanded", "true");
+    if (!greeted) {
+      greeted = true;
+      addMsg("bot", "Bonjour ! Tape une référence (ex. ZKTeco C3-200) ou choisis un raccourci.");
+    }
+    input.focus();
+  };
+
+  const closePanel = () => {
+    root.classList.remove("is-open");
+    panel.hidden = true;
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.focus();
+  };
+
+  toggle.addEventListener("click", openPanel);
+  closeBtn.addEventListener("click", closePanel);
+  root.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) closePanel(); });
+  form.addEventListener("submit", (e) => { e.preventDefault(); const v = input.value; input.value = ""; send(v); });
+  root.querySelectorAll(".wx-chips button").forEach((b) => b.addEventListener("click", () => { openPanel(); send(b.dataset.msg); }));
+})();
+</script>
