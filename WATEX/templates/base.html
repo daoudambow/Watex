@@ -148,6 +148,16 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   {% endif %}
   {% block extra_scripts %}{% endblock %}
-  {% include "_chat_widget.html" %}
+  <button
+  type="button"
+  id="wx-open-chat"
+  data-chat-url="{{ url_for('chat_widget_fragment', category=current_category or '') }}"
+>
+  Assistant
+</button>
+
+<div id="wx-chat-mount"></div>
+
+<script src="{{ url_for('static', filename='js/watex-chat.js') }}" defer></script>
 </body>
 </html>
