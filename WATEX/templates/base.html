@@ -66,6 +66,7 @@
         {% else %}
           <a href="{{ url_for('index') }}">Accueil</a>
           <a href="{{ url_for('catalogue') }}">Catalogue Pro</a>
+          <a href="{{ url_for('services') }}">Services</a>
           <a href="{{ url_for('about') }}">À propos</a>
           <a href="{{ url_for('contact') }}">Contact</a>
           <a href="{{ url_for('quote') }}" class="nav-cta">Demander un devis</a>
@@ -104,7 +105,7 @@
     <div class="container footer-inner">
       <div>
         <strong>WATEX TELECOM</strong>
-        <p>West Africa Telecom Exchange — Centrale d'approvisionnement B2B en matériel réseau, fibre optique & télécom, testé et garanti.</p>
+        <p>West Africa Telecom Exchange — Centrale d'approvisionnement B2B en matériel réseau, fibre optique &amp; télécom, testé et garanti.</p>
 
         <div class="watex-footer-social-block" style="margin-top:12px;">
           <p style="font-size:12px; opacity:.9; margin:0 0 8px 0;">Suivez-nous :</p>
@@ -137,6 +138,7 @@
       <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;">
         <a href="{{ url_for('index') }}">Accueil</a>
         <a href="{{ url_for('catalogue') }}">Catalogue</a>
+        <a href="{{ url_for('services') }}">Services</a>
         <a href="{{ url_for('about') }}">À propos</a>
         <a href="{{ url_for('contact') }}">Contact</a>
         <a href="{{ url_for('quote') }}">Demande Proforma</a>
@@ -148,16 +150,7 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   {% endif %}
   {% block extra_scripts %}{% endblock %}
-  <button
-  type="button"
-  id="wx-open-chat"
-  data-chat-url="{{ url_for('chat_widget_fragment', category=current_category or '') }}"
->
-  Assistant
-</button>
 
-<div id="wx-chat-mount"></div>
-
-<script src="{{ url_for('static', filename='js/watex-chat.js') }}" defer></script>
+  {% include "_chat_widget.html" %}
 </body>
 </html>

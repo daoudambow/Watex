@@ -1,11 +1,48 @@
 {% extends "base.html" %}
 
-{% block title %}{{ product.name }} — WATEX TELECOM{% endblock %}
+{% block title %}{{ product.name }} — {{ product.brand }} à Dakar | WATEX TELECOM{% endblock %}
 
-{% block meta_description %}{{ product.description or product.name }}. Découvrez les caractéristiques de cet équipement réseau et télécom chez WATEX TELECOM. Demandez votre devis professionnel.{% endblock %}
+{% block meta_description %}{{ product.description or product.name }}. {{ product.brand }} disponible chez WATEX TELECOM à Dakar. Garantie 6 mois, facture NINEA, devis sous 2 h.{% endblock %}
 
 {% block og_title %}{{ product.name }} — WATEX TELECOM{% endblock %}
 {% block og_description %}{{ product.description or product.name }}. Demandez votre devis auprès de WATEX TELECOM.{% endblock %}
+
+{% block extra_head %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": {{ product.name | tojson }},
+  "description": {{ (product.description or product.name) | tojson }},
+  "brand": {
+    "@type": "Brand",
+    "name": {{ product.brand | tojson }}
+  },
+  "category": {{ product.category | tojson }},
+  {% if product.image %}
+  {% set raw_img = product.image|trim %}
+  {% if raw_img.startswith('img/') %}
+  "image": "{{ url_for('static', filename=raw_img, _external=True) }}",
+  {% else %}
+  "image": "{{ url_for('static', filename='img/' ~ raw_img.lstrip('/'), _external=True) }}",
+  {% endif %}
+  {% endif %}
+  "offers": {
+    "@type": "Offer",
+    "url": "{{ url_for('product_detail', product_id=product.id, _external=True) }}",
+    "priceCurrency": "XOF",
+    {% if product.price_from and product.price_from > 0 %}
+    "price": "{{ product.price_from }}",
+    {% endif %}
+    "availability": "https://schema.org/InStock",
+    "seller": {
+      "@type": "Organization",
+      "name": "WATEX TELECOM"
+    }
+  }
+}
+</script>
+{% endblock %}
 
 {% block content %}
 <section class="page-hero">
@@ -32,10 +69,7 @@
         {% else %}
           {% set img_src = url_for('static', filename='img/' ~ raw_img.lstrip('/')) %}
         {% endif %}
-        <img
-          src="{{ img_src }}"
-          alt="{{ product.name }}"
-        >
+        <img src="{{ img_src }}" alt="{{ product.name }}">
       </div>
 
       <div class="product-detail-info">
@@ -46,12 +80,19 @@
           <p><strong>Marque :</strong> {{ product.brand }}</p>
         {% endif %}
 
-        {% if product.description %}
-          <p>{{ product.description }}</p>
+        {% set etat_lower = (product.etat or '')|lower %}
+        {% if etat_lower %}
+          <p><strong>État :</strong>
+            {% if etat_lower == 'neuf' %}Neuf
+            {% elif etat_lower == 'reconditionne' %}Reconditionné testé
+            {% else %}{{ product.etat }}{% endif %}
+          </p>
         {% endif %}
 
-        {% if product.etat %}
-          <p><strong>État :</strong> {{ product.etat }}</p>
+        {% if product.badge and product.badge in badge_catalog %}
+          <p><span class="{{ badge_catalog[product.badge].css }}">{{ badge_catalog[product.badge].label }}</span></p>
+        {% elif product.badge %}
+          <p><span class="badge-etat">{{ product.badge }}</span></p>
         {% endif %}
 
         {% if product.price_from and product.price_from > 0 %}
@@ -60,7 +101,11 @@
             <small>(prix indicatif)</small>
           </p>
         {% else %}
-          <p>Prix : sur demande</p>
+          <p><strong>Prix :</strong> sur demande — proforma sous {{ quote_sla }}.</p>
+        {% endif %}
+
+        {% if product.description %}
+          <p>{{ product.description }}</p>
         {% endif %}
 
         {% if product.specs %}
@@ -75,8 +120,6 @@
                 </li>
               {% endfor %}
             </ul>
-          {% else %}
-            <p>{{ product.specs }}</p>
           {% endif %}
         {% endif %}
 
@@ -88,12 +131,23 @@
           </p>
         {% endif %}
 
-        <a
-          href="{{ url_for('quote', product=product.name) }}"
-          class="btn primary"
-        >
-          Demander un devis
-        </a>
+        {% if product.product_url %}
+          <p>
+            <a href="{{ product.product_url }}" target="_blank" rel="noopener noreferrer">
+              Voir sur le site du fabricant
+            </a>
+          </p>
+        {% endif %}
+
+        <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:16px;">
+          <a href="{{ url_for('quote', product=product.name) }}" class="btn primary">
+            Demander une proforma
+          </a>
+          <a href="https://wa.me/221771434837?text={{ ('Bonjour WATEX TELECOM, je souhaite un devis pour : ' ~ product.name)|urlencode }}"
+             target="_blank" rel="noopener" class="btn secondary">
+            WhatsApp
+          </a>
+        </div>
       </div>
     </div>
   </div>

@@ -1,14 +1,14 @@
 {% set wa_digits = (whatsapp_number or '')|replace('+', '')|replace(' ', '') %}
 <div id="wx-chat" class="wx-chat" data-endpoint="{{ url_for('api_chat') }}">
   <button type="button" class="wx-toggle" aria-expanded="false" aria-controls="wx-panel">
-    Chat WATEX
+    Assistant WATEX
   </button>
 
   <section id="wx-panel" class="wx-panel" role="dialog" aria-label="Assistant WATEX TELECOM" hidden>
     <header class="wx-head">
       <div>
         <strong>WATEX TELECOM</strong>
-        <small>Catalogue & proforma sous {{ quote_sla or '2 h' }}</small>
+        <small>Catalogue &amp; proforma sous {{ quote_sla or '2 h' }}</small>
       </div>
       <button type="button" class="wx-close" aria-label="Fermer">×</button>
     </header>
@@ -16,19 +16,21 @@
     <div class="wx-log" role="log" aria-live="polite"></div>
 
     <div class="wx-chips">
-      <button type="button" data-msg="Je veux une proforma">Proforma</button>
-      <button type="button" data-msg="Livraison Dakar">Livraison</button>
-      <button type="button" data-msg="ZKTeco C3-200">Contrôle accès</button>
-      <button type="button" data-msg="Dahua NVR">Vidéo NVR</button>
+      <button type="button" data-msg="Je souhaite une proforma">Proforma</button>
+      <button type="button" data-msg="Livraison à Dakar">Livraison</button>
+      <button type="button" data-msg="ZKTeco C3-200">Contrôle d'accès</button>
+      <button type="button" data-msg="Dahua NVR">Vidéosurveillance</button>
     </div>
 
     <form class="wx-form" autocomplete="off">
-      <input type="text" name="message" maxlength="300" placeholder="Ex : Hikvision, Cisco, proforma…" required>
+      <input type="text" name="message" maxlength="300" placeholder="Référence, marque, besoin…" required>
       <button type="submit">Envoyer</button>
     </form>
 
     {% if wa_digits %}
-      <a class="wx-wa" href="https://wa.me/{{ wa_digits }}" target="_blank" rel="noopener">Conseiller WhatsApp</a>
+      <a class="wx-wa" href="https://wa.me/{{ wa_digits }}" target="_blank" rel="noopener">
+        Contacter un conseiller sur WhatsApp
+      </a>
     {% endif %}
   </section>
 </div>
@@ -73,7 +75,9 @@
   let busy = false;
   let greeted = false;
 
-  const safeUrl = (u) => typeof u === "string" && ((u.startsWith("/") && !u.startsWith("//")) || u.startsWith("https://wa.me/"));
+  const safeUrl = (u) => typeof u === "string" && (
+    (u.startsWith("/") && !u.startsWith("//")) || u.startsWith("https://wa.me/")
+  );
 
   const addMsg = (role, text) => {
     const el = document.createElement("div");
@@ -99,7 +103,7 @@
       if (safeUrl(p.quote_url)) {
         const q = document.createElement("a");
         q.href = p.quote_url;
-        q.textContent = "Demander une proforma →";
+        q.textContent = "Demander une proforma";
         card.appendChild(q);
       }
       wrap.appendChild(card);
@@ -116,7 +120,10 @@
       const link = document.createElement("a");
       link.href = a.url;
       link.textContent = a.label;
-      if (a.url.startsWith("https://wa.me/")) { link.target = "_blank"; link.rel = "noopener"; }
+      if (a.url.startsWith("https://wa.me/")) {
+        link.target = "_blank";
+        link.rel = "noopener";
+      }
       wrap.appendChild(link);
     });
     log.appendChild(wrap);
@@ -160,7 +167,7 @@
     toggle.setAttribute("aria-expanded", "true");
     if (!greeted) {
       greeted = true;
-      addMsg("bot", "Bonjour ! Tape une référence (ex. ZKTeco C3-200) ou choisis un raccourci.");
+      addMsg("bot", "Bonjour. Indiquez une référence (par exemple ZKTeco C3-200) ou sélectionnez une option ci-dessous.");
     }
     input.focus();
   };
@@ -174,8 +181,17 @@
 
   toggle.addEventListener("click", openPanel);
   closeBtn.addEventListener("click", closePanel);
-  root.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) closePanel(); });
-  form.addEventListener("submit", (e) => { e.preventDefault(); const v = input.value; input.value = ""; send(v); });
-  root.querySelectorAll(".wx-chips button").forEach((b) => b.addEventListener("click", () => { openPanel(); send(b.dataset.msg); }));
+  root.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !panel.hidden) closePanel();
+  });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = input.value;
+    input.value = "";
+    send(v);
+  });
+  root.querySelectorAll(".wx-chips button").forEach((b) =>
+    b.addEventListener("click", () => { openPanel(); send(b.dataset.msg); })
+  );
 })();
 </script>

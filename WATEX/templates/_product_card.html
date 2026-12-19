@@ -30,11 +30,14 @@
   {% endif %}
 
   <div class="card-meta">
-    {% if p.etat and p.etat in product_states and p.badge != 'grade_a' %}
-      <span class="badge-etat etat-{{ p.etat }}">{{ product_states[p.etat] }}</span>
+    {% set etat_lower = (p.etat or '')|lower %}
+    {% if etat_lower and etat_lower in product_states and p.badge != 'grade_a' %}
+      <span class="badge-etat etat-{{ etat_lower }}">{{ product_states[etat_lower] }}</span>
     {% endif %}
     {% if p.badge and p.badge in badge_catalog %}
       <span class="{{ badge_catalog[p.badge].css }}">{{ badge_catalog[p.badge].label }}</span>
+    {% elif p.badge %}
+      <span class="badge-etat">{{ p.badge }}</span>
     {% endif %}
   </div>
 

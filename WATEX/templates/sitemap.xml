@@ -10,6 +10,27 @@
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
+  {% for c in categories %}
+  <url>
+    <loc>{{ base_url }}/categorie/{{ c | urlencode }}</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  {% endfor %}
+  {% for b in brands %}
+  <url>
+    <loc>{{ base_url }}/marque/{{ b | urlencode }}</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  {% endfor %}
+  {% for p in products %}
+  <url>
+    <loc>{{ base_url }}/produit/{{ p.id }}</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  {% endfor %}
   <url>
     <loc>{{ base_url }}/about</loc>
     <changefreq>monthly</changefreq>

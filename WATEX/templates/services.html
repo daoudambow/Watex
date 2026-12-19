@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+
+{% block title %}Services réseau, vidéosurveillance et Wi-Fi à Dakar | WATEX TELECOM{% endblock %}
+
+{% block meta_description %}WATEX TELECOM propose l'installation réseau, la vidéosurveillance IP, le Wi-Fi professionnel, la fibre optique, l'audit réseau et la maintenance à Dakar. Devis sous 2h.{% endblock %}
+
+{% block og_title %}Services WATEX TELECOM — Dakar{% endblock %}
+{% block og_description %}Installation, configuration, vidéosurveillance, Wi-Fi pro, fibre optique et maintenance à Dakar.{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">SERVICES</span>
+    <h1>Nos services techniques</h1>
+    <p>WATEX TELECOM ne vend pas seulement du matériel : nous intervenons aussi sur le terrain pour installer, configurer et maintenir vos équipements réseau, fibre et vidéosurveillance à Dakar.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+
+    <h2>Services d'installation et configuration</h2>
+
+    <div class="service-grid">
+
+      <article class="service-card">
+        <h3>Installation et configuration réseau</h3>
+        <p>Nous installons et configurons vos switches Cisco, routeurs MikroTik et points d'accès Ubiquiti : VLAN, PoE, routage, firewall, VPN, mise en service complète.</p>
+        <p><strong>À partir de :</strong> 75 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Configuration routeurs MikroTik (RouterOS)</h3>
+        <p>Configuration complète de RouterOS : routage, firewall, VPN, QoS, VLAN, Bridge, hotspot. Formation de votre équipe à l'interface Winbox incluse.</p>
+        <p><strong>À partir de :</strong> 50 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Configuration switches Cisco</h3>
+        <p>Configuration de Cisco Catalyst : VLAN, PoE, stacking, Spanning Tree, port security, mise à jour firmware, sauvegarde de configuration.</p>
+        <p><strong>À partir de :</strong> 60 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Installation Wi-Fi professionnel</h3>
+        <p>Déploiement Ubiquiti UniFi : plan de couverture, points d'accès (U6 Pro, U7 Pro), contrôleur, portail captif, réseau invité, VLAN, gestion centralisée.</p>
+        <p><strong>À partir de :</strong> 100 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+    </div>
+
+    <h2>Services vidéosurveillance et sécurité</h2>
+
+    <div class="service-grid">
+
+      <article class="service-card">
+        <h3>Installation de vidéosurveillance IP</h3>
+        <p>Pose de caméras IP Hikvision et Dahua, câblage PoE, configuration NVR, accès distant mobile (Hik-Connect, DMSS), formation à l'utilisation.</p>
+        <p><strong>À partir de :</strong> 150 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Installation contrôle d'accès</h3>
+        <p>Mise en place de panneaux ZKTeco C3-200, lecteurs RFID KR500E, gâches électriques, boutons de sortie, configuration anti-passback et plages horaires.</p>
+        <p><strong>À partir de :</strong> 120 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Installation interphonie IP</h3>
+        <p>Pose de moniteurs Hikvision DS-KH, platines de rue, configuration réseau PoE, renvoi d'appel sur mobile, ouverture à distance.</p>
+        <p><strong>À partir de :</strong> 80 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Audit de sécurité réseau</h3>
+        <p>Diagnostic de votre infrastructure, vérification des VLAN, règles firewall, mots de passe, mises à jour firmware, rapport écrit avec plan d'action.</p>
+        <p><strong>À partir de :</strong> 150 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+    </div>
+
+    <h2>Services fibre optique et FTTH</h2>
+
+    <div class="service-grid">
+
+      <article class="service-card">
+        <h3>Déploiement FTTH</h3>
+        <p>Tirage de câble fibre, soudure avec Signal Fire AI-9, tests OTDR, raccordement, mise en service des prises FTTH.</p>
+        <p><strong>À partir de :</strong> 15 000 FCFA / prise</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Soudure fibre optique</h3>
+        <p>Intervention ponctuelle ou chantier complet : soudure, mesure de perte d'insertion, tests OTDR, rapport de mesures.</p>
+        <p><strong>À partir de :</strong> 8 000 FCFA / soudure</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Dépannage fibre optique</h3>
+        <p>Localisation de coupure, réparation, remplacement de connecteurs, test OTDR, remise en service rapide.</p>
+        <p><strong>À partir de :</strong> 75 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+    </div>
+
+    <h2>Services infrastructure et câblage</h2>
+
+    <div class="service-grid">
+
+      <article class="service-card">
+        <h3>Câblage structuré</h3>
+        <p>Installation de câblage Cat 6A, baies 19", patch panels, organisation, étiquetage, tests de certification.</p>
+        <p><strong>À partir de :</strong> 3 000 FCFA / point</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Installation de baies 19"</h3>
+        <p>Pose de baies murales ou en rack, montage du matériel, gestion du câblage, ventilation, mise à la terre.</p>
+        <p><strong>À partir de :</strong> 50 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Installation de serveurs rack</h3>
+        <p>Mise en rack de serveurs Dell PowerEdge, configuration iDRAC, RAID, BIOS, installation de système de base.</p>
+        <p><strong>À partir de :</strong> 100 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+    </div>
+
+    <h2>Services récurrents et support</h2>
+
+    <div class="service-grid">
+
+      <article class="service-card">
+        <h3>Maintenance réseau mensuelle</h3>
+        <p>Visite mensuelle, vérification des équipements, mise à jour firmware, sauvegarde de configuration, support prioritaire WhatsApp/téléphone.</p>
+        <p><strong>À partir de :</strong> 25 000 FCFA / mois</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Support technique à distance</h3>
+        <p>Hotline WhatsApp ou téléphone pour les clients ayant acheté du matériel WATEX. Diagnostic et résolution à distance, intervention sur site si nécessaire.</p>
+        <p><strong>Inclus 30 jours</strong> après installation</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Contrat de maintenance annuel</h3>
+        <p>Contrat annuel avec visites programmées, priorité d'intervention, temps de réponse garanti, pièces de remplacement incluses selon formule.</p>
+        <p><strong>Sur devis</strong></p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+    </div>
+
+    <h2>Conseil et formation</h2>
+
+    <div class="service-grid">
+
+      <article class="service-card">
+        <h3>Étude et chiffrage réseau</h3>
+        <p>Analyse de votre besoin, proposition d'architecture, liste de matériel, chiffrage complet. Déduit si vous commandez chez WATEX.</p>
+        <p><strong>À partir de :</strong> 75 000 FCFA</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Formation équipe IT</h3>
+        <p>Session 1 à 2 jours sur RouterOS, Cisco IOS, UniFi ou vidéosurveillance. Support de cours et exercices pratiques remis.</p>
+        <p><strong>À partir de :</strong> 150 000 FCFA / session</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+      <article class="service-card">
+        <h3>Accompagnement projet</h3>
+        <p>Assistance pour le choix du matériel, la rédaction du cahier des charges, le suivi de déploiement sur plusieurs sites.</p>
+        <p><strong>Sur devis</strong></p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </article>
+
+    </div>
+
+  </div>
+</section>
+{% endblock %}

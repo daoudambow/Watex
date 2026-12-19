@@ -14,14 +14,13 @@ import urllib.parse
 import urllib.request
 import requests
 import unicodedata
-from flask import jsonify, request, url_for
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from email.utils import parseaddr
 from functools import wraps
 from pathlib import Path
-from PIL import Image  # <-- AJOUT IMPORTANT POUR L'OPTIMISATION DES IMAGES
+from PIL import Image
 
 from dotenv import load_dotenv
 from flask import (
@@ -31,6 +30,7 @@ from flask import (
     flash,
     g,
     jsonify,
+    make_response,
     redirect,
     render_template,
     request,
@@ -57,7 +57,6 @@ app = Flask(
     static_folder=str(BASE_DIR / "static"),
 )
 
-# --- ProxyFix configurable (M-5) ---------------------------------------------
 PROXY_COUNT = int(os.environ.get("PROXY_COUNT", "1" if IS_PRODUCTION else "0"))
 if PROXY_COUNT > 0:
     app.wsgi_app = ProxyFix(
@@ -67,7 +66,6 @@ if PROXY_COUNT > 0:
         x_host=PROXY_COUNT,
     )
 
-# --- Sécurité des sessions ---------------------------------------------------
 _secret = os.environ.get("SECRET_KEY")
 if not _secret:
     if IS_PRODUCTION:
@@ -94,7 +92,6 @@ UPLOAD_DIR = BASE_DIR / "static" / "img" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
-# --- Administration (H-2) ----------------------------------------------------
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME") or os.environ.get("ADMIN_USER") or "admin"
 
 _login_path_env = os.environ.get("ADMIN_LOGIN_PATH", "").strip().strip("/")
@@ -149,7 +146,6 @@ COMPANY = {
 QUOTE_SLA = os.environ.get("QUOTE_SLA", "2 heures ouvrées").strip()
 SHOW_ACCOUNTS = os.environ.get("SHOW_ACCOUNTS", "1").strip().lower() in {"1", "true", "yes"}
 
-# --- E-mail ------------------------------------------------------------------
 SMTP_HOST = os.environ.get("SMTP_HOST") or os.environ.get("MAIL_SERVER") or "smtp.gmail.com"
 SMTP_PORT = int(os.environ.get("SMTP_PORT") or os.environ.get("MAIL_PORT") or 587)
 SMTP_USER = os.environ.get("SMTP_USER") or os.environ.get("MAIL_USERNAME") or ""
@@ -176,7 +172,6 @@ MIN_PASSWORD_LENGTH = 10
 MAX_QUOTE_LINES = 15
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-# --- Badges, états et catégories ---------------------------------------------
 BADGE_CATALOG = {
     "stock_dakar": {"label": "Stock Dakar (24h)", "css": "badge-dakar"},
     "express_europe": {"label": "Express Europe (5-7j)", "css": "badge-europe"},
@@ -357,9 +352,6 @@ def _looks_like_image(stream, ext: str) -> bool:
     return False
 
 
-# ==============================================================================
-# OPTIMISATION AUTOMATIQUE DES IMAGES (LA SOLUTION DURABLE)
-# ==============================================================================
 def _save_uploaded_image(file_storage) -> str | None:
     if not file_storage or not file_storage.filename:
         return None
@@ -455,7 +447,6 @@ def _validate_password(password: str) -> str | None:
     return None
 
 
-# --- Catégories actives ------------------------------------------------------
 _CAT_CACHE = {"ts": 0.0, "data": None}
 
 
@@ -898,9 +889,12 @@ def healthz():
         app.logger.error(f"healthz : {exc}")
         return jsonify({"status": "error"}), 500
 
+
 @app.get("/google1ad3075757cd0530.html")
 def google_verif():
     return render_template("google1ad3075757cd0530.html")
+
+
 @app.get("/robots.txt")
 def robots_txt():
     return (
@@ -912,8 +906,26 @@ def robots_txt():
 
 @app.get("/sitemap.xml")
 def sitemap_xml():
+    db = get_db()
+    try:
+        products = [
+            dict(r)
+            for r in db.execute(
+                "SELECT id, category, brand FROM products ORDER BY id ASC"
+            ).fetchall()
+        ]
+    finally:
+        db.close()
+    categories = sorted({p["category"] for p in products if p["category"]})
+    brands = sorted({p["brand"] for p in products if p["brand"]})
     return (
-        render_template("sitemap.xml", base_url=APP_BASE_URL),
+        render_template(
+            "sitemap.xml",
+            base_url=APP_BASE_URL,
+            products=products,
+            categories=categories,
+            brands=brands,
+        ),
         200,
         {"Content-Type": "application/xml; charset=utf-8"},
     )
@@ -984,9 +996,56 @@ def product_detail(product_id):
         "product_detail.html",
         product=product
     )
+
+
+@app.get("/categorie/<path:category_name>")
+def category_page(category_name):
+    db = get_db()
+    try:
+        products = [
+            dict(r)
+            for r in db.execute(
+                "SELECT * FROM products WHERE category = ? ORDER BY id ASC",
+                (category_name,),
+            ).fetchall()
+        ]
+    finally:
+        db.close()
+    if not products:
+        abort(404)
+    return render_template(
+        "category.html",
+        category_name=category_name,
+        products=products,
+    )
+
+
+@app.get("/marque/<brand_name>")
+def brand_page(brand_name):
+    db = get_db()
+    try:
+        products = [
+            dict(r)
+            for r in db.execute(
+                "SELECT * FROM products WHERE LOWER(brand) = LOWER(?) ORDER BY id ASC",
+                (brand_name,),
+            ).fetchall()
+        ]
+    finally:
+        db.close()
+    if not products:
+        abort(404)
+    return render_template(
+        "brand.html",
+        brand_name=products[0]["brand"],
+        products=products,
+    )
+
+
 @app.get("/about")
 def about():
     return render_template("about.html")
+
 
 @app.get("/cgv")
 def cgv():
@@ -1006,6 +1065,9 @@ def confidentialite():
 @app.get("/contact")
 def contact():
     return render_template("contact.html")
+@app.get("/services")
+def services():
+    return render_template("services.html")
 
 
 # ==============================================================================
@@ -1062,6 +1124,7 @@ def api_contact():
     app.logger.error(f"Formspree HTTP {resp.status_code} (message rejeté).")
     return jsonify({"ok": False, "error": "Erreur côté service de contact."}), 502
 
+
 # ==============================================================================
 # CHAT WATEX TELECOM (Règles + recherche catalogue Neon)
 # ==============================================================================
@@ -1103,31 +1166,46 @@ def _wx_topics() -> list[dict]:
         place_parts.append(f"Adresse : {COMPANY['address']}.")
     if COMPANY.get("hours"):
         place_parts.append(f"Horaires : {COMPANY['hours']}.")
-    place_reply = " ".join(place_parts) if place_parts else f"Écrivez-nous sur WhatsApp au {wa_display}."
+    place_reply = " ".join(place_parts) if place_parts else (
+        f"Pour toute information sur nos locaux, contactez-nous sur WhatsApp au {wa_display}."
+    )
 
     return [
         {
             "name": "greeting",
             "keys": {"bonjour", "salut", "bonsoir", "hello", "coucou"},
-            "reply": "Bonjour ! Cherchez-vous un équipement (Cisco, MikroTik, Ubiquiti, Hikvision, Dahua, ZKTeco) ou une info proforma ?",
+            "reply": (
+                "Bonjour. Je suis l'assistant WATEX TELECOM. "
+                "Je peux vous aider à identifier un équipement (Cisco, MikroTik, Ubiquiti, Hikvision, Dahua, ZKTeco) "
+                "ou vous orienter vers une demande de proforma."
+            ),
             "actions": [],
         },
         {
             "name": "delivery",
             "keys": {"livraison", "livrer", "delai", "expedition", "transport", "dakar"},
-            "reply": "Livraison à Dakar : 24 h si en stock local, 5 à 7 jours en express Europe selon la fiche produit.",
+            "reply": (
+                "Livraison à Dakar : 24 h pour les articles en stock local, "
+                "5 à 7 jours en express Europe pour les autres références."
+            ),
             "actions": [{"label": "Demander une proforma", "url": url_for("quote")}],
         },
         {
             "name": "warranty",
             "keys": {"garantie", "garanti", "reconditionne", "neuf", "sav", "retour"},
-            "reply": "Garantie 6 mois sur nos équipements. L'état (neuf ou reconditionné) est précisé sur chaque fiche.",
-            "actions": [{"label": "Voir les CGV", "url": url_for("cgv")}],
+            "reply": (
+                "Nos équipements bénéficient d'une garantie de 6 mois. "
+                "L'état (neuf ou reconditionné testé) est précisé sur chaque fiche produit."
+            ),
+            "actions": [{"label": "Consulter les CGV", "url": url_for("cgv")}],
         },
         {
             "name": "quote",
             "keys": {"prix", "tarif", "devis", "proforma", "cotation", "facture", "ninea", "tva"},
-            "reply": f"Facture proforma avec NINEA et TVA sous {QUOTE_SLA}. Indiquez la référence et la quantité.",
+            "reply": (
+                f"Nous établissons une facture proforma avec NINEA et TVA sous {QUOTE_SLA}. "
+                "Merci d'indiquer la référence et la quantité souhaitée."
+            ),
             "actions": [{"label": "Demander une proforma", "url": url_for("quote")}],
         },
         {
@@ -1199,7 +1277,6 @@ def _wx_search_products(tokens: list[str]) -> list[dict]:
     return out
 
 
-@app.post("/api/chat")
 def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | None:
     api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
     if not api_key:
@@ -1266,6 +1343,9 @@ def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | No
         return content or None
     except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
         return None
+
+
+@app.post("/api/chat")
 def api_chat():
     if _rate_limited(f"chat:{_client_ip()}", 40, 600):
         return jsonify({"ok": False, "error": "Trop de requêtes. Réessayez ou passez par WhatsApp."}), 429
@@ -1309,7 +1389,7 @@ def api_chat():
         if wa:
             actions.append({"label": "WhatsApp", "url": wa})
     elif not matched:
-        parts.append("Je peux chercher un produit, préciser la garantie, la livraison Dakar ou ouvrir une proforma.")
+        parts.append("Je peux rechercher un produit, préciser la garantie, la livraison Dakar ou ouvrir une proforma.")
         wa = _wx_wa_url()
         if wa:
             actions.append({"label": "WhatsApp", "url": wa})
@@ -1320,6 +1400,8 @@ def api_chat():
         "products": products,
         "actions": actions[:3],
     })
+
+
 # ==============================================================================
 # DEMANDE DE COTATION
 # ==============================================================================
@@ -1351,6 +1433,7 @@ def _render_quote(products, form_data, status: int = 200):
         status,
     )
 
+
 @app.get("/chat-widget")
 def chat_widget_fragment():
     resp = make_response(
@@ -1361,6 +1444,8 @@ def chat_widget_fragment():
     )
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
 @app.route("/quote", methods=["GET", "POST"])
 @app.route("/devis", methods=["GET", "POST"])
 def quote():
@@ -1646,7 +1731,7 @@ def logout():
     return redirect(url_for("index"))
 
 
-# --- Mot de passe oublié -------------------------------------------------------
+# --- Mot de passe oublié -----------------------------------------------------
 @app.route("/mot-de-passe-oublie", methods=["GET", "POST"])
 def forgot_password():
     if request.method == "POST":
@@ -1900,34 +1985,20 @@ def _product_form_values():
     return name, category, brand, badge, description
 
 
-
 def _extended_product_values() -> dict:
     out = {}
     if "etat" in request.form:
         etat = request.form.get("etat", "").strip()
         out["etat"] = etat if etat in PRODUCT_STATES else ""
-
     if "price_from" in request.form:
         digits = re.sub(r"\D", "", request.form.get("price_from", ""))
         out["price_from"] = int(digits) if digits else None
-
     if "specs" in request.form:
         out["specs"] = _clean(request.form.get("specs"), 3000)
-
     if "datasheet_url" in request.form:
         url = _clean_line(request.form.get("datasheet_url"), 500)
-        out["datasheet_url"] = (
-            url if url.startswith(("https://", "http://", "/static/")) else ""
-        )
-
-    if "product_url" in request.form:
-        url = _clean_line(request.form.get("product_url"), 500)
-        out["product_url"] = (
-            url if url.startswith(("https://", "http://")) else ""
-        )
-
+        out["datasheet_url"] = url if url.startswith(("https://", "http://", "/static/")) else ""
     return out
-
 
 
 @app.post("/admin/products/add")

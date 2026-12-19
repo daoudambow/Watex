@@ -1005,3 +1005,31 @@ img, video, iframe, table, pre {
     gap: 24px;
   }
 }
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+  margin: 20px 0 40px;
+}
+.service-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 20px;
+  background: #fff;
+}
+.service-card h3 {
+  font-size: 18px;
+  margin: 0 0 10px;
+}
+.service-card p {
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 10px;
+}
+.service-card .btn {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 14px;
+}

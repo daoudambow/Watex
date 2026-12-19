@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}{{ brand_name }} — Équipements réseau à Dakar | WATEX TELECOM{% endblock %}
+
+{% block meta_description %}Équipements {{ brand_name }} chez WATEX TELECOM à Dakar. {{ products|length }} références disponibles. Devis sous 2 h, garantie 6 mois, facture NINEA.{% endblock %}
+
+{% block og_title %}{{ brand_name }} — WATEX TELECOM{% endblock %}
+{% block og_description %}Gamme {{ brand_name }} disponible à Dakar.{% endblock %}
+
+{% block extra_head %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  "name": {{ brand_name | tojson }},
+  "itemListElement": [
+    {% for p in products %}
+    {
+      "@type": "ListItem",
+      "position": {{ loop.index }},
+      "url": "{{ url_for('product_detail', product_id=p.id, _external=True) }}",
+      "name": {{ p.name | tojson }}
+    }{% if not loop.last %},{% endif %}
+    {% endfor %}
+  ]
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">MARQUE</span>
+    <h1>{{ brand_name }} chez WATEX TELECOM</h1>
+    <p>{{ products|length }} références {{ brand_name }} disponibles à Dakar. Devis proforma sous {{ quote_sla }}.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="product-grid">
+      {% for p in products %}
+        {% include "_product_card.html" %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
