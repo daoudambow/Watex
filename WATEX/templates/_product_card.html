@@ -12,6 +12,7 @@
     {% endif %}
     <img src="{{ img_src }}" alt="{{ p.name }}" loading="lazy">
   </div>
+
   <span class="product-category">{{ p.category }}</span>
   <h3>
     <a href="{{ url_for('product_detail', product_id=p.id) }}">
@@ -50,6 +51,7 @@
 
   <div class="card-footer">
     <span class="brand-tag">{{ p.brand }}</span>
+    <a href="{{ url_for('product_detail', product_id=p.id) }}" class="card-link">Voir la fiche</a>
     {% if p.datasheet_url %}
       <a href="{{ p.datasheet_url }}" target="_blank" rel="noopener" class="card-link">Fiche technique</a>
     {% endif %}
