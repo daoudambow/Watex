@@ -1200,6 +1200,72 @@ def _wx_search_products(tokens: list[str]) -> list[dict]:
 
 
 @app.post("/api/chat")
+def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | None:
+    api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
+    if not api_key:
+        return None
+
+    model = (os.getenv("OPENAI_CHAT_MODEL") or "gpt-4o-mini").strip()
+    timeout = float(os.getenv("CHAT_LLM_TIMEOUT") or "12")
+
+    catalog_ctx = [
+        {
+            "name": p["name"],
+            "brand": p.get("brand", ""),
+            "category": p.get("category", ""),
+            "badge": p.get("badge_label", ""),
+            "url": p["url"],
+        }
+        for p in products[:4]
+    ]
+    rules_ctx = [i.reply for i in intents]
+
+    system_prompt = (
+        "Tu es l'assistant B2B de WATEX TELECOM (Dakar, Sénégal). "
+        "Réponds en français clair, concis et professionnel. "
+        "N'invente jamais de prix ni de référence absente du contexte. "
+        f"Délai proforma : {QUOTE_SLA}. Garantie : 6 mois. "
+        "Invite à demander une proforma ou WhatsApp si besoin."
+    )
+    user_prompt = json.dumps(
+        {"question": message, "catalog_matches": catalog_ctx, "rules": rules_ctx},
+        ensure_ascii=False,
+    )
+
+    body = json.dumps(
+        {
+            "model": model,
+            "temperature": 0.2,
+            "max_tokens": 220,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+    ).encode("utf-8")
+
+    req = urllib.request.Request(
+        "https://api.openai.com/v1/chat/completions",
+        data=body,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        content = (
+            data.get("choices", [{}])[0]
+            .get("message", {})
+            .get("content", "")
+            .strip()
+        )
+        return content or None
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
+        return None
 def api_chat():
     if _rate_limited(f"chat:{_client_ip()}", 40, 600):
         return jsonify({"ok": False, "error": "Trop de requêtes. Réessayez ou passez par WhatsApp."}), 429
@@ -1285,7 +1351,16 @@ def _render_quote(products, form_data, status: int = 200):
         status,
     )
 
-
+@app.get("/chat-widget")
+def chat_widget_fragment():
+    resp = make_response(
+        render_template(
+            "_chat_widget.html",
+            current_category=request.args.get("category", ""),
+        )
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 @app.route("/quote", methods=["GET", "POST"])
 @app.route("/devis", methods=["GET", "POST"])
 def quote():
