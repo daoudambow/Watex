@@ -1037,3 +1037,10 @@ img, video, iframe, table, pre {
 .wa-float {
   right: 90px !important;
 }
+/* Menu mobile : masquer les liens secondaires */
+@media (max-width: 600px) {
+  .site-header nav a[href="/about"],
+  .site-header nav a[href="/contact"] {
+    display: none;
+  }
+}
