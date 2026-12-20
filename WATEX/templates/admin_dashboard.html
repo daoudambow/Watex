@@ -1,9 +1,7 @@
-```html
 {% extends "base.html" %}
 {% block title %}Tableau de bord Admin | WATEX{% endblock %}
 
 {% block extra_head %}
-<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <style>
   .admin-shell {
     padding: 40px 0 64px;
@@ -27,22 +25,9 @@
     box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
     transition: transform 0.15s ease, border-color 0.15s ease;
   }
-  .kpi-card-modern:hover {
-    transform: translateY(-2px);
-    border-color: #bae6fd;
-  }
-  .kpi-label-sm {
-    font-size: 12px;
-    font-weight: 700;
-    color: #64748b;
-    margin-bottom: 6px;
-  }
-  .kpi-num {
-    font-size: 30px;
-    font-weight: 800;
-    color: #0f172a;
-    line-height: 1.1;
-  }
+  .kpi-card-modern:hover { transform: translateY(-2px); border-color: #bae6fd; }
+  .kpi-label-sm { font-size: 12px; font-weight: 700; color: #64748b; margin-bottom: 6px; }
+  .kpi-num { font-size: 30px; font-weight: 800; color: #0f172a; line-height: 1.1; }
   .panel-box {
     background: #ffffff;
     border: 1px solid #e2e8f0;
@@ -51,25 +36,10 @@
     box-shadow: 0 6px 20px rgba(15, 23, 42, 0.03);
     margin-bottom: 32px;
   }
-  .hash-box {
-    font-family: Consolas, Monaco, "Courier New", monospace;
-    font-size: 11px;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
-    color: #1e293b;
-    padding: 6px 8px;
-    border-radius: 6px;
-    word-break: break-all;
-    display: block;
-  }
   .product-thumb-sm {
-    width: 68px;
-    height: 68px;
-    object-fit: contain;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
-    background: #f8fafc;
-    padding: 4px;
+    width: 68px; height: 68px;
+    object-fit: contain; border-radius: 8px;
+    border: 1px solid #e2e8f0; background: #f8fafc; padding: 4px;
   }
 </style>
 {% endblock %}
@@ -85,15 +55,6 @@
               <span class="eyebrow">Espace sécurisé</span>
               <h1 class="h3 mt-1 mb-2">Administration WATEX</h1>
               <p class="text-muted small mb-4">Connectez-vous pour gérer le catalogue, les demandes de devis et les utilisateurs.</p>
-
-              {% with messages = get_flashed_messages(with_categories=true) %}
-                {% for category, message in messages %}
-                  <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
-                    {{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                  </div>
-                {% endfor %}
-              {% endwith %}
 
               <form method="post" action="{{ url_for('admin_login') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -113,7 +74,6 @@
       </div>
     {% else %}
 
-      <!-- En-tête du tableau de bord -->
       <div class="admin-topbar d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
           <span class="eyebrow">Administration WATEX</span>
@@ -129,16 +89,6 @@
         </div>
       </div>
 
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% for category, message in messages %}
-          <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-          </div>
-        {% endfor %}
-      {% endwith %}
-
-      <!-- Cartes statistiques -->
       <div class="row g-3 mb-4">
         <div class="col-6 col-lg-2">
           <div class="kpi-card-modern">
@@ -175,10 +125,9 @@
         </div>
       </div>
 
-      <!-- Utilisateurs inscrits -->
       <section class="panel-box">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-          <h2 class="h4 mb-0">Utilisateurs inscrits, activité & hash des mots de passe</h2>
+          <h2 class="h4 mb-0">Utilisateurs inscrits et activité</h2>
           <span class="badge bg-light text-dark border">{{ users|length }} compte(s)</span>
         </div>
 
@@ -191,7 +140,6 @@
                   <th>Utilisateur</th>
                   <th>Statut</th>
                   <th>Dernière activité</th>
-                  <th>Mot de passe (hash)</th>
                 </tr>
               </thead>
               <tbody>
@@ -208,19 +156,18 @@
                   <td>
                     <div class="d-flex flex-column gap-1">
                       {% if u.is_online %}
-                        <span class="badge bg-success w-fit">Connecté</span>
+                        <span class="badge bg-success">Connecté</span>
                       {% else %}
-                        <span class="badge bg-secondary w-fit">Hors ligne</span>
+                        <span class="badge bg-secondary">Hors ligne</span>
                       {% endif %}
                       {% if u.is_verified %}
-                        <span class="badge bg-info text-dark w-fit">Vérifié</span>
+                        <span class="badge bg-info text-dark">Vérifié</span>
                       {% else %}
-                        <span class="badge bg-warning text-dark w-fit">Non vérifié</span>
+                        <span class="badge bg-warning text-dark">Non vérifié</span>
                       {% endif %}
                     </div>
                   </td>
                   <td><small>{{ u.last_seen or 'Jamais connecté' }}</small></td>
-                  <td style="min-width:260px;"><code class="hash-box">{{ u.password_hash }}</code></td>
                 </tr>
               {% endfor %}
               </tbody>
@@ -231,7 +178,6 @@
         {% endif %}
       </section>
 
-      <!-- Demandes de devis -->
       <section class="panel-box">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <h2 class="h4 mb-0">Demandes de devis</h2>
@@ -311,7 +257,6 @@
         {% endif %}
       </section>
 
-      <!-- Ajouter un produit -->
       <section class="panel-box">
         <h2 class="h4 mb-3">Ajouter un produit</h2>
         <form method="post" enctype="multipart/form-data" action="{{ url_for('admin_add_product') }}">
@@ -329,6 +274,18 @@
               <label class="form-label fw-semibold">Marque</label>
               <input class="form-control" name="brand" value="Multi-marques">
             </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">État</label>
+              <select class="form-select" name="etat">
+                <option value="">Non précisé</option>
+                <option value="neuf">Neuf</option>
+                <option value="reconditionne">Reconditionné testé</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">Prix indicatif (FCFA)</label>
+              <input class="form-control" type="number" name="price_from" min="0">
+            </div>
             <div class="col-md-6">
               <label class="form-label fw-semibold">Disponibilité / Badge</label>
               <select class="form-select" name="badge">
@@ -345,13 +302,18 @@
               <label class="form-label fw-semibold">Description *</label>
               <textarea class="form-control" name="description" rows="2" required></textarea>
             </div>
-
+            <div class="col-12">
+              <label class="form-label fw-semibold">Caractéristiques techniques</label>
+              <textarea class="form-control" name="specs" rows="4" placeholder="CPU: ...&#10;RAM: ...&#10;Ports: ..."></textarea>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-semibold">Fiche technique (URL)</label>
+              <input class="form-control" type="url" name="datasheet_url" placeholder="https://...">
+            </div>
             <div class="col-md-6">
               <label class="form-label fw-semibold">Lien officiel du fabricant</label>
-              <input class="form-control" type="url" name="product_url"
-                     placeholder="https://www.fabricant.com/produit">
+              <input class="form-control" type="url" name="product_url" placeholder="https://www.fabricant.com/produit">
             </div>
-
             <div class="col-12">
               <button class="btn btn-primary" type="submit">Ajouter au catalogue</button>
             </div>
@@ -359,7 +321,6 @@
         </form>
       </section>
 
-      <!-- Produits existants -->
       <section class="panel-box mb-0">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <h2 class="h4 mb-0">Produits existants</h2>
@@ -375,11 +336,7 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="row g-2 align-items-end">
                       <div class="col-auto">
-                        <img
-                          src="{{ url_for('static', filename='img/' ~ (p.image or 'mikrotik-rb5009.jpg')) }}"
-                          alt="{{ p.name }}"
-                          class="product-thumb-sm"
-                        >
+                        <img src="{{ url_for('static', filename='img/' ~ (p.image or 'mikrotik-rb5009.jpg')) }}" alt="{{ p.name }}" class="product-thumb-sm">
                       </div>
                       <div class="col-md-3">
                         <label class="form-label small fw-semibold">Nom</label>
@@ -393,30 +350,42 @@
                         <label class="form-label small fw-semibold">Marque</label>
                         <input class="form-control form-control-sm" name="brand" value="{{ p.brand }}">
                       </div>
-                      <div class="col-md-3">
-                        <label class="form-label small fw-semibold">Disponibilité / Badge</label>
+                      <div class="col-md-2">
+                        <label class="form-label small fw-semibold">État</label>
+                        <select class="form-select form-select-sm" name="etat">
+                          <option value="" {% if not p.etat %}selected{% endif %}>Non précisé</option>
+                          <option value="neuf" {% if p.etat == 'neuf' %}selected{% endif %}>Neuf</option>
+                          <option value="reconditionne" {% if p.etat == 'reconditionne' %}selected{% endif %}>Reconditionné testé</option>
+                        </select>
+                      </div>
+                      <div class="col-md-2">
+                        <label class="form-label small fw-semibold">Badge</label>
                         <select class="form-select form-select-sm" name="badge">
                           {% for key, info in badge_catalog.items() %}
                             <option value="{{ key }}" {% if p.badge == key %}selected{% endif %}>{{ info.label }}</option>
                           {% endfor %}
                         </select>
                       </div>
+                      <div class="col-md-2">
+                        <label class="form-label small fw-semibold">Prix (FCFA)</label>
+                        <input class="form-control form-control-sm" type="number" name="price_from" value="{{ p.price_from or '' }}" min="0">
+                      </div>
                       <div class="col-md-7">
                         <label class="form-label small fw-semibold">Description</label>
                         <textarea class="form-control form-control-sm" name="description" rows="2" required>{{ p.description }}</textarea>
                       </div>
-
-                      <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Lien officiel du fabricant</label>
-                        <input
-                          class="form-control form-control-sm"
-                          type="url"
-                          name="product_url"
-                          value="{{ p.product_url or '' }}"
-                          placeholder="https://www.fabricant.com/produit"
-                        >
+                      <div class="col-md-5">
+                        <label class="form-label small fw-semibold">Caractéristiques techniques</label>
+                        <textarea class="form-control form-control-sm" name="specs" rows="2">{{ p.specs or '' }}</textarea>
                       </div>
-
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Fiche technique (URL)</label>
+                        <input class="form-control form-control-sm" type="url" name="datasheet_url" value="{{ p.datasheet_url or '' }}" placeholder="https://...">
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Lien fabricant</label>
+                        <input class="form-control form-control-sm" type="url" name="product_url" value="{{ p.product_url or '' }}" placeholder="https://...">
+                      </div>
                       <div class="col-md-3">
                         <label class="form-label small fw-semibold">Remplacer la photo</label>
                         <input class="form-control form-control-sm" type="file" name="image_file" accept="image/*">
@@ -443,7 +412,4 @@
     {% endif %}
   </div>
 </div>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 {% endblock %}
-```

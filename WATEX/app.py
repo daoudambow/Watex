@@ -56,7 +56,6 @@ from database import get_db, init_db
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
-# Détecte si on tourne sur Render ou en production
 IS_PRODUCTION = os.environ.get("FLASK_ENV") == "production" or bool(os.environ.get("RENDER"))
 
 app = Flask(
@@ -65,7 +64,6 @@ app = Flask(
     static_folder=str(BASE_DIR / "static"),
 )
 
-# ProxyFix : nécessaire derrière un reverse proxy (Render)
 PROXY_COUNT = int(os.environ.get("PROXY_COUNT", "1" if IS_PRODUCTION else "0"))
 if PROXY_COUNT > 0:
     app.wsgi_app = ProxyFix(
@@ -75,7 +73,6 @@ if PROXY_COUNT > 0:
         x_host=PROXY_COUNT,
     )
 
-# --- Clé secrète (sessions, tokens) ---
 _secret = os.environ.get("SECRET_KEY")
 if not _secret:
     if IS_PRODUCTION:
@@ -90,21 +87,18 @@ if not _secret:
     )
 app.secret_key = _secret
 
-# --- Configuration des sessions ---
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=IS_PRODUCTION,
     PERMANENT_SESSION_LIFETIME=timedelta(days=7),
-    MAX_CONTENT_LENGTH=6 * 1024 * 1024,  # 6 Mo max par upload
+    MAX_CONTENT_LENGTH=6 * 1024 * 1024,
 )
 
-# --- Upload d'images ---
 UPLOAD_DIR = BASE_DIR / "static" / "img" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
-# --- Administration ---
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME") or os.environ.get("ADMIN_USER") or "admin"
 
 _login_path_env = os.environ.get("ADMIN_LOGIN_PATH", "").strip().strip("/")
@@ -135,7 +129,6 @@ else:
             "Définissez ADMIN_PASSWORD pour tester en local."
         )
 
-# --- Coordonnées de contact ---
 WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "+221771434837")
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@watextelecom.com")
 ADMIN_NOTIFY_EMAIL = os.environ.get("ADMIN_NOTIFY_EMAIL", "").strip()
@@ -144,7 +137,6 @@ if not ADMIN_NOTIFY_EMAIL:
         "ADMIN_NOTIFY_EMAIL non défini : vous ne serez PAS prévenu par e-mail des nouvelles demandes."
     )
 
-# --- Infos de l'entreprise (variables d'environnement, modifiables sans toucher au code) ---
 COMPANY = {
     "name": os.environ.get("COMPANY_NAME", "WATEX TELECOM").strip(),
     "legal_form": os.environ.get("COMPANY_LEGAL_FORM", "").strip(),
@@ -161,7 +153,6 @@ COMPANY = {
 QUOTE_SLA = os.environ.get("QUOTE_SLA", "2 heures ouvrées").strip()
 SHOW_ACCOUNTS = os.environ.get("SHOW_ACCOUNTS", "1").strip().lower() in {"1", "true", "yes"}
 
-# --- E-mail (SMTP ou Brevo) ---
 SMTP_HOST = os.environ.get("SMTP_HOST") or os.environ.get("MAIL_SERVER") or "smtp.gmail.com"
 SMTP_PORT = int(os.environ.get("SMTP_PORT") or os.environ.get("MAIL_PORT") or 587)
 SMTP_USER = os.environ.get("SMTP_USER") or os.environ.get("MAIL_USERNAME") or ""
@@ -179,30 +170,26 @@ APP_BASE_URL = os.environ.get("APP_BASE_URL", "https://watextelecom.com").strip(
 
 ALLOW_INLINE_VERIFY = os.environ.get("ALLOW_INLINE_VERIFY", "0").strip().lower() in {"1", "true", "yes"}
 
-# --- Tokens (vérification email, reset mot de passe) ---
 EMAIL_TOKEN_SALT = "watex-email-verify-v1"
-EMAIL_TOKEN_MAX_AGE = 1800      # 30 min
+EMAIL_TOKEN_MAX_AGE = 1800
 RESET_TOKEN_SALT = "watex-password-reset-v1"
-RESET_TOKEN_MAX_AGE = 3600      # 1 h
-ACTIVE_WINDOW_MINUTES = 15      # "en ligne" si vu il y a < 15 min
+RESET_TOKEN_MAX_AGE = 3600
+ACTIVE_WINDOW_MINUTES = 15
 MIN_PASSWORD_LENGTH = 10
 MAX_QUOTE_LINES = 15
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-# --- Badges affichés sur les cartes produit ---
 BADGE_CATALOG = {
     "stock_dakar": {"label": "Stock Dakar (24h)", "css": "badge-dakar"},
     "express_europe": {"label": "Express Europe (5-7j)", "css": "badge-europe"},
     "grade_a": {"label": "Reconditionné testé · garantie 6 mois", "css": "badge-grade"},
 }
 
-# --- États possibles d'un produit ---
 PRODUCT_STATES = {
     "neuf": "Neuf",
     "reconditionne": "Reconditionné testé",
 }
 
-# --- Catégories connues (affichées même si vides) ---
 KNOWN_CATEGORIES = [
     {"name": "Routage & switching", "icon": "⇄", "desc": "Routeurs cœur, switches managés PoE+ et équipements d'accès."},
     {"name": "Fibre optique & FTTH", "icon": "◈", "desc": "Soudeuses, OTDR, câbles fibre et modules SFP/SFP+."},
@@ -212,7 +199,6 @@ KNOWN_CATEGORIES = [
     {"name": "Sécurité & accès", "icon": "🛡", "desc": "Caméras IP PoE et équipements de sécurité réseau."},
 ]
 
-# --- Statuts et options des demandes de devis ---
 QUOTE_STATUSES = ["Nouveau", "En cours", "Envoyé", "Archivé"]
 QUOTE_CLIENT_TYPES = [
     "Fournisseur d'accès / opérateur",
@@ -233,7 +219,6 @@ QUOTE_CONDITIONS = [
     "Reconditionné uniquement",
 ]
 
-# --- Variables globales internes ---
 _DB_INITIALIZED = False
 _DB_INIT_LOCK = threading.Lock()
 _DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_hex(16))
@@ -242,11 +227,7 @@ _RATE_CLEAN_INTERVAL = 300
 _rate_last_clean = 0.0
 
 
-# ==============================================================================
-# OUTILS
-# ==============================================================================
 def ensure_db_initialized():
-    """Initialise la base une seule fois au démarrage."""
     global _DB_INITIALIZED
     if _DB_INITIALIZED:
         return
@@ -267,7 +248,6 @@ def ensure_db_initialized():
 
 
 def _rate_limited(key: str, limit: int, window_seconds: int) -> bool:
-    """Retourne True si la clé a dépassé le quota dans la fenêtre donnée."""
     global _rate_last_clean
     now = time.time()
     cutoff = now - window_seconds
@@ -277,7 +257,6 @@ def _rate_limited(key: str, limit: int, window_seconds: int) -> bool:
             db.execute("DELETE FROM rate_limits WHERE ts < ?", (now - 86400,))
             db.commit()
             _rate_last_clean = now
-
         row = db.execute(
             "SELECT COUNT(*) AS n FROM rate_limits WHERE key = ? AND ts >= ?",
             (key, cutoff),
@@ -360,7 +339,6 @@ def _allowed_file(filename: str) -> bool:
 
 
 def _looks_like_image(stream, ext: str) -> bool:
-    """Vérifie les magic bytes du fichier (évite les faux .jpg)."""
     head = stream.read(16)
     stream.seek(0)
     if ext in ("jpg", "jpeg"):
@@ -375,7 +353,6 @@ def _looks_like_image(stream, ext: str) -> bool:
 
 
 def _save_uploaded_image(file_storage) -> str | None:
-    """Redimensionne et convertit l'image en WebP pour économiser de la bande passante."""
     if not file_storage or not file_storage.filename:
         return None
     if not _allowed_file(file_storage.filename):
@@ -383,10 +360,8 @@ def _save_uploaded_image(file_storage) -> str | None:
     ext = file_storage.filename.rsplit(".", 1)[1].lower()
     if not _looks_like_image(file_storage.stream, ext):
         return None
-
     safe_name = f"{secrets.token_hex(12)}.webp"
     file_path = UPLOAD_DIR / safe_name
-
     try:
         img = Image.open(file_storage.stream)
         if img.mode in ("RGBA", "P"):
@@ -422,7 +397,6 @@ def _delete_uploaded_image_if_unused(db, image_rel: str):
 
 
 def _csv_safe(value) -> str:
-    """Protège contre l'injection CSV (formules Excel)."""
     text = "" if value is None else str(value)
     if text and text[0] in "=+-@\t\r":
         return "'" + text
@@ -471,7 +445,6 @@ def _validate_password(password: str) -> str | None:
     return None
 
 
-# --- Cache des catégories actives (rafraîchi toutes les 60 s) ---
 _CAT_CACHE = {"ts": 0.0, "data": None}
 
 
@@ -501,10 +474,8 @@ def _invalidate_category_cache():
     _CAT_CACHE["data"] = None
 
 
-# --- Filtres Jinja personnalisés ---
 @app.template_filter("fcfa")
 def fcfa_filter(value):
-    """Formate un entier en FCFA avec espaces : 185000 -> '185 000'."""
     try:
         return f"{int(value):,}".replace(",", " ")
     except (TypeError, ValueError):
@@ -513,7 +484,6 @@ def fcfa_filter(value):
 
 @app.template_filter("specs_list")
 def specs_list_filter(text):
-    """Découpe un bloc 'Clé: Valeur' en paires (k, v)."""
     pairs = []
     for line in (text or "").splitlines():
         line = line.strip()
@@ -527,9 +497,6 @@ def specs_list_filter(text):
     return pairs
 
 
-# ==============================================================================
-# E-MAIL
-# ==============================================================================
 def _send_via_smtp(to_email: str, subject: str, text_body: str, html_body: str | None = None):
     if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
         raise RuntimeError("Configuration SMTP incomplète.")
@@ -540,7 +507,6 @@ def _send_via_smtp(to_email: str, subject: str, text_body: str, html_body: str |
     msg.set_content(text_body)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
-
     context = ssl.create_default_context()
     if SMTP_USE_SSL or SMTP_PORT == 465:
         with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=15, context=context) as server:
@@ -593,13 +559,11 @@ def _send_email(to_email: str, subject: str, text_body: str, html_body: str | No
 
 def _send_async(to_email: str, subject: str, text_body: str, html_body: str | None = None):
     subject = re.sub(r"[\r\n]+", " ", subject)
-
     def _job():
         try:
             _send_email(to_email, subject, text_body, html_body)
         except Exception as exc:
             app.logger.error(f"Échec envoi e-mail vers {_mask_email(to_email)} ({subject}) : {exc}")
-
     threading.Thread(target=_job, daemon=True).start()
 
 
@@ -685,7 +649,6 @@ def _format_items_text(items: list) -> str:
 
 
 def notify_admin_new_quote(data: dict):
-    """Prévient l'admin d'une nouvelle demande de cotation."""
     if not ADMIN_NOTIFY_EMAIL:
         return
     body = (
@@ -707,7 +670,6 @@ def notify_admin_new_quote(data: dict):
 
 
 def send_quote_confirmation_to_client(data: dict):
-    """Envoie au client la confirmation de sa demande avec sa référence."""
     subject = f"Votre demande {data['reference']} a bien été reçue — WATEX TELECOM"
     wa_display, _ = _format_whatsapp_display(WHATSAPP_NUMBER)
     text_body = (
@@ -760,9 +722,6 @@ def _load_reset_token(token: str) -> dict | None:
     return None
 
 
-# ==============================================================================
-# ADMIN : OUTILS
-# ==============================================================================
 def admin_required(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -780,17 +739,11 @@ def _verify_admin_password(password: str) -> bool:
     return secrets.compare_digest(password.encode("utf-8"), ADMIN_PASSWORD.encode("utf-8"))
 
 
-# ==============================================================================
-# HOOKS
-# ==============================================================================
 @app.before_request
 def _before_request():
-    """Vérifie CSRF, charge l'utilisateur courant, initialise la base."""
     if request.endpoint in {"static", "healthz", "robots_txt", "sitemap_xml"}:
         return None
-
     ensure_db_initialized()
-
     if "csrf_token" not in session:
         session["csrf_token"] = secrets.token_hex(24)
     if request.method == "POST":
@@ -801,7 +754,6 @@ def _before_request():
                 return jsonify({"ok": False, "error": "Jeton de sécurité invalide ou expiré."}), 403
             flash("Session ou jeton de sécurité expiré. Veuillez réessayer.", "error")
             return redirect(_safe_referrer())
-
     g.current_user = None
     user_id = session.get("user_id")
     if user_id:
@@ -830,15 +782,16 @@ def _before_request():
 
 @app.after_request
 def _security_headers(resp):
-    """Ajoute les en-têtes de sécurité HTTP."""
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     resp.headers.setdefault(
         "Content-Security-Policy",
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-        "script-src 'self' 'unsafe-inline'; frame-ancestors 'self'",
+        "default-src 'self'; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "img-src 'self' data:; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+        "frame-ancestors 'self'",
     )
     if IS_PRODUCTION:
         resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
@@ -891,7 +844,6 @@ def _server_error(exc):
 
 @app.context_processor
 def inject_globals():
-    """Variables disponibles dans tous les templates."""
     return {
         "csrf_token": lambda: session.get("csrf_token", ""),
         "current_user": getattr(g, "current_user", None),
@@ -906,9 +858,6 @@ def inject_globals():
     }
 
 
-# ==============================================================================
-# ROUTES PUBLIQUES
-# ==============================================================================
 @app.get("/healthz")
 def healthz():
     try:
@@ -989,8 +938,8 @@ def catalogue():
         sql += " AND badge = ?"
         params.append(selected_badge)
     if q:
-        sql += " AND (LOWER(name) LIKE LOWER(?) OR LOWER(brand) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?))"
         like = f"%{q}%"
+        sql += " AND (LOWER(name) LIKE LOWER(?) OR LOWER(brand) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?))"
         params.extend([like, like, like])
     sql += " ORDER BY id ASC"
 
@@ -1013,22 +962,13 @@ def catalogue():
 def product_detail(product_id):
     db = get_db()
     try:
-        row = db.execute(
-            "SELECT * FROM products WHERE id = ?",
-            (product_id,)
-        ).fetchone()
-
+        row = db.execute("SELECT * FROM products WHERE id = ?", (product_id,)).fetchone()
         if row is None:
             abort(404)
-
         product = dict(row)
     finally:
         db.close()
-
-    return render_template(
-        "product_detail.html",
-        product=product
-    )
+    return render_template("product_detail.html", product=product)
 
 
 @app.get("/categorie/<path:category_name>")
@@ -1046,11 +986,7 @@ def category_page(category_name):
         db.close()
     if not products:
         abort(404)
-    return render_template(
-        "category.html",
-        category_name=category_name,
-        products=products,
-    )
+    return render_template("category.html", category_name=category_name, products=products)
 
 
 @app.get("/marque/<brand_name>")
@@ -1068,11 +1004,7 @@ def brand_page(brand_name):
         db.close()
     if not products:
         abort(404)
-    return render_template(
-        "brand.html",
-        brand_name=products[0]["brand"],
-        products=products,
-    )
+    return render_template("brand.html", brand_name=products[0]["brand"], products=products)
 
 
 @app.get("/about")
@@ -1105,9 +1037,6 @@ def services():
     return render_template("services.html")
 
 
-# ==============================================================================
-# API CONTACT (Formspree)
-# ==============================================================================
 @app.post("/api/contact")
 def api_contact():
     if not FORMSPREE_ENDPOINT:
@@ -1125,7 +1054,6 @@ def api_contact():
     subject = _clean_line(data.get("subject"), 150) or "Nouveau message WATEX TELECOM"
     message = _clean(data.get("message"), 5000)
 
-    # Honeypot anti-robot
     if (data.get("website") or data.get("website_url_check") or "").strip():
         app.logger.warning(f"Robot bloqué (contact) : IP={_mask_ip(_client_ip())}")
         return jsonify({"ok": True, "message": "Message envoyé."}), 200
@@ -1142,7 +1070,6 @@ def api_contact():
         "_subject": f"[WATEX TELECOM] {subject}",
         "message": message,
     }
-
     try:
         resp = requests.post(
             FORMSPREE_ENDPOINT,
@@ -1161,9 +1088,6 @@ def api_contact():
     return jsonify({"ok": False, "error": "Erreur côté service de contact."}), 502
 
 
-# ==============================================================================
-# CHAT WATEX TELECOM (Règles + recherche catalogue Neon)
-# ==============================================================================
 _WX_STOPWORDS = {
     "de", "du", "la", "le", "les", "un", "une", "des", "et", "en", "au", "aux",
     "ou", "je", "tu", "il", "on", "ce", "cet", "cette", "ces", "ca", "me", "te",
@@ -1175,7 +1099,6 @@ _WX_STOPWORDS = {
 
 
 def _wx_fold(text: str) -> str:
-    """Supprime les accents et met en minuscule."""
     norm = unicodedata.normalize("NFD", (text or "").lower())
     return "".join(ch for ch in norm if unicodedata.category(ch) != "Mn")
 
@@ -1194,7 +1117,6 @@ def _wx_wa_url(text: str = "") -> str:
 
 
 def _wx_topics() -> list[dict]:
-    """Réponses pré-écrites pour les questions fréquentes."""
     wa_display, _ = _format_whatsapp_display(WHATSAPP_NUMBER)
     wa_url = _wx_wa_url()
     actions_wa = [{"label": "WhatsApp Dakar", "url": wa_url}] if wa_url else []
@@ -1272,7 +1194,6 @@ def _wx_row_dict(row) -> dict:
 
 
 def _wx_search_products(tokens: list[str]) -> list[dict]:
-    """Recherche dans la table products par mots-clés, avec scoring."""
     if not tokens:
         return []
     db = get_db()
@@ -1317,14 +1238,11 @@ def _wx_search_products(tokens: list[str]) -> list[dict]:
 
 
 def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | None:
-    """Reformulation par OpenAI (optionnel, seulement si OPENAI_API_KEY est défini)."""
     api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
     if not api_key:
         return None
-
     model = (os.getenv("OPENAI_CHAT_MODEL") or "gpt-4o-mini").strip()
     timeout = float(os.getenv("CHAT_LLM_TIMEOUT") or "12")
-
     catalog_ctx = [
         {
             "name": p["name"],
@@ -1336,7 +1254,6 @@ def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | No
         for p in products[:4]
     ]
     rules_ctx = [i.reply for i in intents]
-
     system_prompt = (
         "Tu es l'assistant B2B de WATEX TELECOM (Dakar, Sénégal). "
         "Réponds en français clair, concis et professionnel. "
@@ -1348,7 +1265,6 @@ def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | No
         {"question": message, "catalog_matches": catalog_ctx, "rules": rules_ctx},
         ensure_ascii=False,
     )
-
     body = json.dumps(
         {
             "model": model,
@@ -1360,7 +1276,6 @@ def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | No
             ],
         }
     ).encode("utf-8")
-
     req = urllib.request.Request(
         "https://api.openai.com/v1/chat/completions",
         data=body,
@@ -1370,7 +1285,6 @@ def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | No
         },
         method="POST",
     )
-
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -1387,7 +1301,6 @@ def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | No
 
 @app.post("/api/chat")
 def api_chat():
-    """Endpoint du widget de chat : retourne reply + produits + actions."""
     if _rate_limited(f"chat:{_client_ip()}", 40, 600):
         return jsonify({"ok": False, "error": "Trop de requêtes. Réessayez ou passez par WhatsApp."}), 429
 
@@ -1443,9 +1356,6 @@ def api_chat():
     })
 
 
-# ==============================================================================
-# DEMANDE DE COTATION
-# ==============================================================================
 def _parse_quote_items(form) -> list:
     products = form.getlist("product")
     quantities = form.getlist("quantity")
@@ -1519,7 +1429,6 @@ def quote():
     }
 
     if is_post:
-        # Honeypot anti-robot
         if request.form.get("website_url_check", "").strip() or request.form.get("website", "").strip():
             app.logger.warning(f"Robot bloqué par le honeypot (devis) : IP={_mask_ip(_client_ip())}")
             flash("Votre demande de cotation a été transmise avec succès.", "success")
@@ -1551,6 +1460,7 @@ def quote():
 
         product_summary = "; ".join(f"{it['quantity']} × {it['product']}" for it in items)[:1000] or "Voir précisions"
         total_qty = str(sum(it["quantity"] for it in items)) if items else ""
+        user_id = user.get("id") if user else None
 
         db = get_db()
         try:
@@ -1558,8 +1468,8 @@ def quote():
                 """
                 INSERT INTO quotations
                     (name, company, email, phone, country, product, quantity, details, status,
-                     client_type, items_json, delay, condition_pref, consent_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Nouveau', ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                     client_type, items_json, delay, condition_pref, consent_at, user_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Nouveau', ?, ?, ?, ?, CURRENT_TIMESTAMP, ?)
                 """,
                 (
                     form_data["name"], form_data["company"], form_data["email"],
@@ -1567,6 +1477,7 @@ def quote():
                     form_data["details"], form_data["client_type"],
                     json.dumps(items, ensure_ascii=False),
                     form_data["delay"], form_data["condition_pref"],
+                    user_id,
                 ),
             )
             reference = f"WTX-{quote_id:04d}"
@@ -1600,9 +1511,6 @@ def quote_done():
     )
 
 
-# ==============================================================================
-# AUTHENTIFICATION CLIENTS
-# ==============================================================================
 @app.route("/register", methods=["GET", "POST"])
 def register():
     next_param = _clean_next(request.form.get("next") or request.args.get("next"))
@@ -1773,10 +1681,8 @@ def logout():
     return redirect(url_for("index"))
 
 
-# --- Paramètres du compte client (NOUVEAU) ---
 @app.get("/parametres")
 def account_settings():
-    """Page de paramètres du compte client (accessible seulement connecté)."""
     if not getattr(g, "current_user", None):
         return redirect(url_for("login", next="/parametres"))
     return render_template("account_settings.html", user=g.current_user)
@@ -1784,19 +1690,15 @@ def account_settings():
 
 @app.post("/parametres")
 def account_settings_update():
-    """Mise à jour des informations du compte client."""
     user = getattr(g, "current_user", None)
     if not user:
         return redirect(url_for("login", next="/parametres"))
-
     full_name = _clean_line(request.form.get("full_name"), 120)
     company = _clean_line(request.form.get("company"), 160)
     phone = _clean_line(request.form.get("phone"), 40)
-
     if not full_name:
         flash("Le nom complet est obligatoire.", "error")
         return redirect(url_for("account_settings"))
-
     db = get_db()
     try:
         db.execute(
@@ -1810,7 +1712,33 @@ def account_settings_update():
     return redirect(url_for("account_settings"))
 
 
-# --- Mot de passe oublié ---
+@app.get("/mes-demandes")
+def my_quotes():
+    user = getattr(g, "current_user", None)
+    if not user:
+        return redirect(url_for("login", next="/mes-demandes"))
+    db = get_db()
+    try:
+        rows = db.execute(
+            """
+            SELECT id, reference, product, quantity, details, status,
+                   created_at, admin_note
+            FROM quotations
+            WHERE user_id = ?
+            ORDER BY id DESC
+            """,
+            (user["id"],),
+        ).fetchall()
+    finally:
+        db.close()
+    quotes = []
+    for r in rows:
+        q = dict(r)
+        q["items"] = []
+        quotes.append(q)
+    return render_template("my_quotes.html", quotes=quotes, user=user)
+
+
 @app.route("/mot-de-passe-oublie", methods=["GET", "POST"])
 def forgot_password():
     if request.method == "POST":
@@ -1840,14 +1768,12 @@ def reset_password(token: str):
     if not data:
         flash("Ce lien est invalide ou a expiré. Refaites une demande.", "error")
         return redirect(url_for("forgot_password"))
-
     db = get_db()
     try:
         user = db.execute("SELECT id, password_hash FROM users WHERE LOWER(email) = ?", (data["e"],)).fetchone()
         if not user or user["password_hash"][-16:] != data["h"]:
             flash("Ce lien a déjà été utilisé ou n'est plus valide.", "error")
             return redirect(url_for("forgot_password"))
-
         if request.method == "POST":
             if _rate_limited(f"reset:{_client_ip()}", 10, 3600):
                 flash("Trop de tentatives. Réessayez plus tard.", "error")
@@ -1875,9 +1801,6 @@ def reset_password(token: str):
     return render_template("reset_password.html", token=token)
 
 
-# ==============================================================================
-# ESPACE ADMINISTRATION WATEX
-# ==============================================================================
 def _render_admin_login(status: int = 200):
     return (
         render_template(
@@ -2077,6 +2000,9 @@ def _extended_product_values() -> dict:
     if "datasheet_url" in request.form:
         url = _clean_line(request.form.get("datasheet_url"), 500)
         out["datasheet_url"] = url if url.startswith(("https://", "http://", "/static/")) else ""
+    if "product_url" in request.form:
+        url = _clean_line(request.form.get("product_url"), 500)
+        out["product_url"] = url if url.startswith(("https://", "http://")) else ""
     return out
 
 
@@ -2157,9 +2083,6 @@ def admin_delete_product(product_id: int):
     return redirect(url_for("admin_dashboard"))
 
 
-# ==============================================================================
-# POINT D'ENTRÉE LOCAL (développement uniquement)
-# ==============================================================================
 if __name__ == "__main__":
     ensure_db_initialized()
     port = int(os.environ.get("PORT", "5000"))

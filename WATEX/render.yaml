@@ -1,13 +1,49 @@
 services:
   - type: web
-    name: watex-app
+    name: watex-telecom
     runtime: python
+    plan: free
+    branch: main
+    rootDir: WATEX
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn -w 2 -b 0.0.0.0:$PORT app:app
+    startCommand: gunicorn -w 1 --threads 4 --timeout 60 -b 0.0.0.0:$PORT app:app
+    healthCheckPath: /healthz
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: FLASK_ENV
+        value: production
       - key: SECRET_KEY
-        generateValue: true
-      - key: ADMIN_USER
-        value: admin
-      - key: ADMIN_PASS
         sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD_HASH
+        sync: false
+      - key: ADMIN_LOGIN_PATH
+        value: gestion-7qk2-privee
+      - key: ADMIN_NOTIFY_EMAIL
+        sync: false
+      - key: APP_BASE_URL
+        value: https://watextelecom.com
+      - key: WHATSAPP_NUMBER
+        value: +221771434837
+      - key: CONTACT_EMAIL
+        value: contact@watextelecom.com
+      - key: SMTP_FROM
+        sync: false
+      - key: FORMSPREE_ENDPOINT
+        sync: false
+      - key: MAIL_PROVIDER
+        value: brevo
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: COMPANY_NAME
+        value: WATEX TELECOM
+      - key: COMPANY_ADDRESS
+        value: Fith Mith, Guédiawaye, Dakar, Sénégal
+      - key: SHOW_ACCOUNTS
+        value: "1"

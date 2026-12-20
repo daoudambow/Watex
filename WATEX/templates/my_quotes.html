@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Mes demandes — WATEX TELECOM{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">ESPACE CLIENT</span>
+    <h1>Mes demandes de devis</h1>
+    <p>Retrouvez ici l'historique de vos demandes et leur statut.</p>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+
+    {% if quotes %}
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        {% for q in quotes %}
+        <article style="border:1px solid #e2e8f0; border-radius:12px; padding:18px; background:#fff;">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center;">
+            <div>
+              <strong style="font-size:16px;">{{ q.reference or ('Demande #' ~ q.id) }}</strong>
+              <div style="font-size:13px; color:#64748b; margin-top:2px;">
+                {% if q.created_at %}{{ q.created_at[:10] }}{% endif %}
+              </div>
+            </div>
+            <span class="badge-etat" style="font-weight:700;">
+              {{ q.status or 'Nouveau' }}
+            </span>
+          </div>
+
+          {% if q.product %}
+          <p style="margin:12px 0 6px 0; font-size:14px;"><strong>Équipements :</strong> {{ q.product }}</p>
+          {% endif %}
+
+          {% if q.details %}
+          <p style="margin:0 0 8px 0; font-size:13px; color:#475569; white-space:pre-line;">{{ q.details }}</p>
+          {% endif %}
+
+          {% if q.admin_note %}
+          <p style="margin:8px 0 0 0; font-size:13px; background:#f1f7fb; padding:10px; border-radius:8px;">
+            <strong>Réponse WATEX :</strong> {{ q.admin_note }}
+          </p>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+
+      <div style="margin-top:24px;">
+        <a href="{{ url_for('quote') }}" class="btn primary">Nouvelle demande</a>
+      </div>
+    {% else %}
+      <div class="notice" style="background:#f8fafc; border:1px solid #e2e8f0; text-align:center; padding:40px;">
+        <h3 style="margin-top:0;">Aucune demande pour le moment</h3>
+        <p>Vous n'avez pas encore envoyé de demande de devis.</p>
+        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      </div>
+    {% endif %}
+
+  </div>
+</section>
+{% endblock %}
