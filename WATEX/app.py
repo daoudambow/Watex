@@ -28,7 +28,6 @@ from email.utils import parseaddr
 from functools import wraps
 from pathlib import Path
 from PIL import Image
-
 from dotenv import load_dotenv
 from flask import (
     Flask,
@@ -47,11 +46,10 @@ from flask import (
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
-
 from database import get_db, init_db
 
 # ==============================================================================
-# CONFIGURATION
+# CONFIGURATION & ENVIRONNEMENT
 # ==============================================================================
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
@@ -64,6 +62,7 @@ app = Flask(
     static_folder=str(BASE_DIR / "static"),
 )
 
+# Configuration Proxy pour Render / Cloudflare (gestion des IPs réelles et HTTPS)
 PROXY_COUNT = int(os.environ.get("PROXY_COUNT", "1" if IS_PRODUCTION else "0"))
 if PROXY_COUNT > 0:
     app.wsgi_app = ProxyFix(
@@ -73,6 +72,7 @@ if PROXY_COUNT > 0:
         x_host=PROXY_COUNT,
     )
 
+# Clé secrète de session
 _secret = os.environ.get("SECRET_KEY")
 if not _secret:
     if IS_PRODUCTION:
@@ -92,17 +92,19 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=IS_PRODUCTION,
     PERMANENT_SESSION_LIFETIME=timedelta(days=7),
-    MAX_CONTENT_LENGTH=6 * 1024 * 1024,
+    MAX_CONTENT_LENGTH=6 * 1024 * 1024,  # 6 Mo max pour les uploads
 )
 
+# Répertoire de stockage des uploads (images produits)
 UPLOAD_DIR = BASE_DIR / "static" / "img" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 
+# Administration & Identifiants
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME") or os.environ.get("ADMIN_USER") or "admin"
-
 _login_path_env = os.environ.get("ADMIN_LOGIN_PATH", "").strip().strip("/")
 ADMIN_LOGIN_PATH = "/" + (_login_path_env or "wtx-acces-prive")
+
 if IS_PRODUCTION and not _login_path_env:
     app.logger.warning(
         "ADMIN_LOGIN_PATH non défini : l'adresse par défaut (visible dans le code) est utilisée. "
@@ -110,7 +112,6 @@ if IS_PRODUCTION and not _login_path_env:
     )
 
 ADMIN_PASSWORD_HASH = os.environ.get("ADMIN_PASSWORD_HASH", "").strip()
-
 if IS_PRODUCTION:
     if not ADMIN_PASSWORD_HASH:
         raise RuntimeError(
@@ -129,6 +130,7 @@ else:
             "Définissez ADMIN_PASSWORD pour tester en local."
         )
 
+# Coordonnées & Identité d'entreprise
 WHATSAPP_NUMBER = os.environ.get("WHATSAPP_NUMBER", "+221771434837")
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "contact@watextelecom.com")
 ADMIN_NOTIFY_EMAIL = os.environ.get("ADMIN_NOTIFY_EMAIL", "").strip()
@@ -150,9 +152,11 @@ COMPANY = {
     "grade_definition": os.environ.get("COMPANY_GRADE_DEFINITION", "").strip(),
     "warranty_terms": os.environ.get("COMPANY_WARRANTY_TERMS", "").strip(),
 }
+
 QUOTE_SLA = os.environ.get("QUOTE_SLA", "2 heures ouvrées").strip()
 SHOW_ACCOUNTS = os.environ.get("SHOW_ACCOUNTS", "1").strip().lower() in {"1", "true", "yes"}
 
+# Configuration E-mails (SMTP ou Brevo API)
 SMTP_HOST = os.environ.get("SMTP_HOST") or os.environ.get("MAIL_SERVER") or "smtp.gmail.com"
 SMTP_PORT = int(os.environ.get("SMTP_PORT") or os.environ.get("MAIL_PORT") or 587)
 SMTP_USER = os.environ.get("SMTP_USER") or os.environ.get("MAIL_USERNAME") or ""
@@ -163,22 +167,25 @@ SMTP_FROM = (
     or (f"WATEX TELECOM <{SMTP_USER}>" if SMTP_USER else "WATEX TELECOM <no-reply@watextelecom.com>")
 )
 SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "0").strip().lower() in {"1", "true", "yes"}
+
 MAIL_PROVIDER = os.environ.get("MAIL_PROVIDER", "smtp").strip().lower()
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
 BREVO_SENDER_EMAIL = os.environ.get("BREVO_SENDER_EMAIL", "").strip()
-APP_BASE_URL = os.environ.get("APP_BASE_URL", "https://watextelecom.com").strip().rstrip("/")
 
+APP_BASE_URL = os.environ.get("APP_BASE_URL", "https://watextelecom.com").strip().rstrip("/")
 ALLOW_INLINE_VERIFY = os.environ.get("ALLOW_INLINE_VERIFY", "0").strip().lower() in {"1", "true", "yes"}
 
+# Paramètres de sécurité des jetons & validation
 EMAIL_TOKEN_SALT = "watex-email-verify-v1"
-EMAIL_TOKEN_MAX_AGE = 1800
+EMAIL_TOKEN_MAX_AGE = 1800  # 30 minutes
 RESET_TOKEN_SALT = "watex-password-reset-v1"
-RESET_TOKEN_MAX_AGE = 3600
+RESET_TOKEN_MAX_AGE = 3600  # 1 heure
 ACTIVE_WINDOW_MINUTES = 15
 MIN_PASSWORD_LENGTH = 10
 MAX_QUOTE_LINES = 15
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
+# Badges produits & Métadonnées catalogue
 BADGE_CATALOG = {
     "stock_dakar": {"label": "Stock Dakar (24h)", "css": "badge-dakar"},
     "express_europe": {"label": "Express Europe (5-7j)", "css": "badge-europe"},
@@ -227,7 +234,11 @@ _RATE_CLEAN_INTERVAL = 300
 _rate_last_clean = 0.0
 
 
+# ==============================================================================
+# FONCTIONS UTILITAIRES & SÉCURITÉ
+# ==============================================================================
 def ensure_db_initialized():
+    """Initialise le schéma de base de données de manière thread-safe."""
     global _DB_INITIALIZED
     if _DB_INITIALIZED:
         return
@@ -248,6 +259,7 @@ def ensure_db_initialized():
 
 
 def _rate_limited(key: str, limit: int, window_seconds: int) -> bool:
+    """Limite le nombre d'actions par IP/clé pour prévenir le spam et les attaques par force brute."""
     global _rate_last_clean
     now = time.time()
     cutoff = now - window_seconds
@@ -353,6 +365,7 @@ def _looks_like_image(stream, ext: str) -> bool:
 
 
 def _save_uploaded_image(file_storage) -> str | None:
+    """Valide, redimensionne et enregistre une image en format WebP optimisé."""
     if not file_storage or not file_storage.filename:
         return None
     if not _allowed_file(file_storage.filename):
@@ -474,6 +487,9 @@ def _invalidate_category_cache():
     _CAT_CACHE["data"] = None
 
 
+# ==============================================================================
+# FILTRES JINJA PERSONNALISÉS
+# ==============================================================================
 @app.template_filter("fcfa")
 def fcfa_filter(value):
     try:
@@ -497,6 +513,9 @@ def specs_list_filter(text):
     return pairs
 
 
+# ==============================================================================
+# NOTIFICATIONS & ENVOI D'EMAILS
+# ==============================================================================
 def _send_via_smtp(to_email: str, subject: str, text_body: str, html_body: str | None = None):
     if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD:
         raise RuntimeError("Configuration SMTP incomplète.")
@@ -661,7 +680,7 @@ def notify_admin_new_quote(data: dict):
         f"Livraison : {data['country']}\n"
         f"Délai souhaité : {data['delay'] or '-'}\n"
         f"État accepté : {data['condition_pref'] or '-'}\n\n"
-        f"Équipements :\n{_format_items_text(data['items'])}\n\n"
+        f"Équipements / Services :\n{_format_items_text(data['items'])}\n\n"
         f"Précisions :\n{data['details'] or '-'}\n\n"
         f"Réponse promise : sous {QUOTE_SLA}.\n"
         f"Gérer : {APP_BASE_URL}/admin\n"
@@ -723,6 +742,7 @@ def _load_reset_token(token: str) -> dict | None:
 
 
 def admin_required(fn):
+    """Décorateur pour restreindre l'accès au back-office administrateur."""
     @wraps(fn)
     def wrapper(*args, **kwargs):
         if not session.get("is_admin"):
@@ -739,6 +759,9 @@ def _verify_admin_password(password: str) -> bool:
     return secrets.compare_digest(password.encode("utf-8"), ADMIN_PASSWORD.encode("utf-8"))
 
 
+# ==============================================================================
+# HOOKS DE REQUÊTES & SÉCURITÉ FLASK
+# ==============================================================================
 @app.before_request
 def _before_request():
     if request.endpoint in {"static", "healthz", "robots_txt", "sitemap_xml"}:
@@ -858,6 +881,9 @@ def inject_globals():
     }
 
 
+# ==============================================================================
+# ROUTES SYSTÈME & SEO
+# ==============================================================================
 @app.get("/healthz")
 def healthz():
     try:
@@ -913,6 +939,9 @@ def sitemap_xml():
     )
 
 
+# ==============================================================================
+# ROUTES PUBLIQUES — VITRINE & CATALOGUE
+# ==============================================================================
 @app.get("/")
 def index():
     db = get_db()
@@ -928,7 +957,6 @@ def catalogue():
     selected_category = request.args.get("category", "").strip()
     selected_badge = request.args.get("badge", "").strip()
     q = request.args.get("q", "").strip()[:100]
-
     sql = "SELECT * FROM products WHERE 1=1"
     params = []
     if selected_category:
@@ -942,7 +970,6 @@ def catalogue():
         sql += " AND (LOWER(name) LIKE LOWER(?) OR LOWER(brand) LIKE LOWER(?) OR LOWER(description) LIKE LOWER(?))"
         params.extend([like, like, like])
     sql += " ORDER BY id ASC"
-
     db = get_db()
     try:
         products = [dict(r) for r in db.execute(sql, params).fetchall()]
@@ -1042,27 +1069,21 @@ def api_contact():
     if not FORMSPREE_ENDPOINT:
         app.logger.error("FORMSPREE_ENDPOINT non configuré : /api/contact indisponible.")
         return jsonify({"ok": False, "error": "Service de contact indisponible."}), 503
-
     if _rate_limited(f"contact:{_client_ip()}", 5, 600):
         return jsonify({"ok": False, "error": "Trop de messages. Réessayez dans quelques minutes."}), 429
-
     data = request.get_json(silent=True) or request.form
-
     name    = _clean_line(data.get("name"), 120)
     email   = _clean_line(data.get("email"), 160).lower()
     phone   = _clean_line(data.get("phone"), 40)
     subject = _clean_line(data.get("subject"), 150) or "Nouveau message WATEX TELECOM"
     message = _clean(data.get("message"), 5000)
-
     if (data.get("website") or data.get("website_url_check") or "").strip():
         app.logger.warning(f"Robot bloqué (contact) : IP={_mask_ip(_client_ip())}")
         return jsonify({"ok": True, "message": "Message envoyé."}), 200
-
     if not name or not email or not message:
         return jsonify({"ok": False, "error": "Nom, e-mail et message sont obligatoires."}), 400
     if not EMAIL_RE.match(email):
         return jsonify({"ok": False, "error": "Adresse e-mail invalide."}), 400
-
     payload = {
         "name": name,
         "email": email,
@@ -1080,14 +1101,15 @@ def api_contact():
     except requests.RequestException as exc:
         app.logger.error(f"Formspree injoignable : {exc}")
         return jsonify({"ok": False, "error": "Service de contact injoignable."}), 502
-
     if resp.status_code in (200, 201, 202):
         return jsonify({"ok": True, "message": "Message envoyé."}), 200
-
     app.logger.error(f"Formspree HTTP {resp.status_code} (message rejeté).")
     return jsonify({"ok": False, "error": "Erreur côté service de contact."}), 502
 
 
+# ==============================================================================
+# MOTEUR DE CHATBOT CONVERSATIONNEL B2B
+# ==============================================================================
 _WX_STOPWORDS = {
     "de", "du", "la", "le", "les", "un", "une", "des", "et", "en", "au", "aux",
     "ou", "je", "tu", "il", "on", "ce", "cet", "cette", "ces", "ca", "me", "te",
@@ -1120,7 +1142,6 @@ def _wx_topics() -> list[dict]:
     wa_display, _ = _format_whatsapp_display(WHATSAPP_NUMBER)
     wa_url = _wx_wa_url()
     actions_wa = [{"label": "WhatsApp Dakar", "url": wa_url}] if wa_url else []
-
     place_parts = []
     if COMPANY.get("address"):
         place_parts.append(f"Adresse : {COMPANY['address']}.")
@@ -1129,7 +1150,6 @@ def _wx_topics() -> list[dict]:
     place_reply = " ".join(place_parts) if place_parts else (
         f"Pour toute information sur nos locaux, contactez-nous sur WhatsApp au {wa_display}."
     )
-
     return [
         {
             "name": "greeting",
@@ -1204,7 +1224,6 @@ def _wx_search_products(tokens: list[str]) -> list[dict]:
         rows = [_wx_row_dict(r) for r in raw_rows]
     finally:
         db.close()
-
     scored = []
     for row in rows:
         name_f = _wx_fold(row.get("name"))
@@ -1220,7 +1239,6 @@ def _wx_search_products(tokens: list[str]) -> list[dict]:
                 score += 1
         if score:
             scored.append((score, row))
-
     scored.sort(key=lambda item: (-item[0], item[1]["id"]))
     out = []
     for _score, row in scored[:4]:
@@ -1237,85 +1255,20 @@ def _wx_search_products(tokens: list[str]) -> list[dict]:
     return out
 
 
-def _wx_llm_reply(message: str, products: list[dict], intents: list) -> str | None:
-    api_key = (os.getenv("OPENAI_API_KEY") or "").strip()
-    if not api_key:
-        return None
-    model = (os.getenv("OPENAI_CHAT_MODEL") or "gpt-4o-mini").strip()
-    timeout = float(os.getenv("CHAT_LLM_TIMEOUT") or "12")
-    catalog_ctx = [
-        {
-            "name": p["name"],
-            "brand": p.get("brand", ""),
-            "category": p.get("category", ""),
-            "badge": p.get("badge_label", ""),
-            "url": p["url"],
-        }
-        for p in products[:4]
-    ]
-    rules_ctx = [i.reply for i in intents]
-    system_prompt = (
-        "Tu es l'assistant B2B de WATEX TELECOM (Dakar, Sénégal). "
-        "Réponds en français clair, concis et professionnel. "
-        "N'invente jamais de prix ni de référence absente du contexte. "
-        f"Délai proforma : {QUOTE_SLA}. Garantie : 6 mois. "
-        "Invite à demander une proforma ou WhatsApp si besoin."
-    )
-    user_prompt = json.dumps(
-        {"question": message, "catalog_matches": catalog_ctx, "rules": rules_ctx},
-        ensure_ascii=False,
-    )
-    body = json.dumps(
-        {
-            "model": model,
-            "temperature": 0.2,
-            "max_tokens": 220,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        "https://api.openai.com/v1/chat/completions",
-        data=body,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        content = (
-            data.get("choices", [{}])[0]
-            .get("message", {})
-            .get("content", "")
-            .strip()
-        )
-        return content or None
-    except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
-        return None
-
-
 @app.post("/api/chat")
 def api_chat():
     if _rate_limited(f"chat:{_client_ip()}", 40, 600):
         return jsonify({"ok": False, "error": "Trop de requêtes. Réessayez ou passez par WhatsApp."}), 429
-
     payload = request.get_json(silent=True) or {}
     message = _clean_line(payload.get("message"), 300)
     if not message:
         return jsonify({"ok": False, "error": "Message vide."}), 400
-
     folded = _wx_fold(message)
     topics = _wx_topics()
     matched = [t for t in topics if any(k in folded for k in t["keys"])]
     if len(matched) > 1:
         matched = [t for t in matched if t["name"] != "greeting"]
     matched = matched[:2]
-
     all_keys = set().union(*(t["keys"] for t in topics))
     raw_tokens = [tok.strip(".-") for tok in re.findall(r"[a-z0-9][a-z0-9+\-\.]*", folded)]
     tokens = []
@@ -1325,7 +1278,6 @@ def api_chat():
         if tok not in tokens:
             tokens.append(tok)
     tokens = tokens[:6]
-
     products = _wx_search_products(tokens)
     parts = [t["reply"] for t in matched]
     actions = []
@@ -1333,7 +1285,6 @@ def api_chat():
         for act in t["actions"]:
             if act["url"] and act not in actions:
                 actions.append(act)
-
     if products:
         parts.append("Références trouvées au catalogue :")
     elif tokens and not matched:
@@ -1347,7 +1298,6 @@ def api_chat():
         wa = _wx_wa_url()
         if wa:
             actions.append({"label": "WhatsApp", "url": wa})
-
     return jsonify({
         "ok": True,
         "reply": " ".join(parts),
@@ -1356,6 +1306,21 @@ def api_chat():
     })
 
 
+@app.get("/chat-widget")
+def chat_widget_fragment():
+    resp = make_response(
+        render_template(
+            "_chat_widget.html",
+            current_category=request.args.get("category", ""),
+        )
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ==============================================================================
+# DEMANDE DE PROFORMA & COTATION
+# ==============================================================================
 def _parse_quote_items(form) -> list:
     products = form.getlist("product")
     quantities = form.getlist("quantity")
@@ -1385,22 +1350,12 @@ def _render_quote(products, form_data, status: int = 200):
     )
 
 
-@app.get("/chat-widget")
-def chat_widget_fragment():
-    resp = make_response(
-        render_template(
-            "_chat_widget.html",
-            current_category=request.args.get("category", ""),
-        )
-    )
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
-
-
 @app.route("/quote", methods=["GET", "POST"])
 @app.route("/devis", methods=["GET", "POST"])
 def quote():
-    selected_product = _clean_line(request.args.get("product"), 200)
+    # Prise en charge du paramètre ?product= OU ?service= (ex: depuis services.html)
+    selected_product = _clean_line(request.args.get("product") or request.args.get("service"), 200)
+
     db = get_db()
     try:
         products = [dict(r) for r in db.execute("SELECT id, name FROM products ORDER BY id ASC").fetchall()]
@@ -1433,11 +1388,9 @@ def quote():
             app.logger.warning(f"Robot bloqué par le honeypot (devis) : IP={_mask_ip(_client_ip())}")
             flash("Votre demande de cotation a été transmise avec succès.", "success")
             return redirect(url_for("quote"))
-
         if _rate_limited(f"quote:{_client_ip()}", 6, 600):
             flash("Trop de demandes en peu de temps. Réessayez dans quelques minutes ou écrivez-nous sur WhatsApp.", "error")
             return _render_quote(products, form_data, 429)
-
         if not form_data["name"] or not form_data["company"] or not form_data["phone"]:
             flash("Veuillez renseigner votre nom, votre entreprise et votre téléphone.", "error")
             return _render_quote(products, form_data)
@@ -1450,7 +1403,6 @@ def quote():
         if not request.form.get("consent"):
             flash("Vous devez accepter le traitement de vos données pour envoyer la demande.", "error")
             return _render_quote(products, form_data)
-
         if form_data["client_type"] not in QUOTE_CLIENT_TYPES:
             form_data["client_type"] = ""
         if form_data["delay"] not in QUOTE_DELAYS:
@@ -1489,7 +1441,6 @@ def quote():
         mail_data = {**form_data, "reference": reference, "items": items}
         notify_admin_new_quote(mail_data)
         send_quote_confirmation_to_client(mail_data)
-
         session["last_quote"] = {"ref": reference, "name": form_data["name"]}
         return redirect(url_for("quote_done"))
 
@@ -1511,21 +1462,21 @@ def quote_done():
     )
 
 
+# ==============================================================================
+# ESPACE CLIENT PRO — AUTHENTIFICATION & PARAMÈTRES
+# ==============================================================================
 @app.route("/register", methods=["GET", "POST"])
 def register():
     next_param = _clean_next(request.form.get("next") or request.args.get("next"))
     if getattr(g, "current_user", None):
         return redirect(_safe_next_url(next_param))
-
     if request.method == "POST":
         if request.form.get("website_url_check", "").strip() or request.form.get("website", "").strip():
             app.logger.warning(f"Robot bloqué (inscription) : IP={_mask_ip(_client_ip())}")
             return redirect(url_for("login"))
-
         if _rate_limited(f"register:{_client_ip()}", 6, 3600):
             flash("Trop de tentatives d'inscription. Réessayez plus tard.", "error")
             return render_template("register.html", form_data=request.form), 429
-
         full_name = _clean_line(request.form.get("full_name"), 120)
         company = _clean_line(request.form.get("company"), 160)
         ninea = _clean_line(request.form.get("ninea"), 40)
@@ -1534,7 +1485,6 @@ def register():
         country = _clean_line(request.form.get("country"), 80) or "Sénégal (Dakar)"
         password = request.form.get("password", "")
         confirm = request.form.get("confirm_password", "")
-
         if not full_name or not company or not email or not password or not phone:
             flash("Nom complet, entreprise, e-mail, téléphone et mot de passe sont obligatoires.", "error")
             return render_template("register.html", form_data=request.form)
@@ -1551,7 +1501,6 @@ def register():
         if not request.form.get("consent"):
             flash("Vous devez accepter les conditions et la politique de confidentialité.", "error")
             return render_template("register.html", form_data=request.form)
-
         password_hash = generate_password_hash(password)
         verify_url = None
         send_name = None
@@ -1577,7 +1526,6 @@ def register():
                 send_name = full_name
         finally:
             db.close()
-
         if verify_url and send_name:
             if ALLOW_INLINE_VERIFY:
                 sent, _err = send_verification_email(email, send_name, verify_url)
@@ -1586,14 +1534,12 @@ def register():
                     return render_template("register.html", form_data=request.form, verify_url=verify_url)
             else:
                 send_verification_email_async(email, send_name, verify_url)
-
         flash(
             "Demande enregistrée. Si cette adresse est valide, un e-mail de confirmation (valable 30 min) vient d'être envoyé. "
             "Si vous avez déjà un compte, connectez-vous ou utilisez « Mot de passe oublié ».",
             "success",
         )
         return redirect(url_for("login", next=next_param) if next_param else url_for("login"))
-
     return render_template("register.html", form_data={"next": next_param} if next_param else {})
 
 
@@ -1623,13 +1569,11 @@ def login():
     next_param = _clean_next(request.args.get("next") or request.form.get("next"))
     if getattr(g, "current_user", None):
         return redirect(_safe_next_url(next_param))
-
     if request.method == "POST":
         email = _clean_line(request.form.get("email"), 160).lower()
         if _rate_limited(f"login:{_client_ip()}", 10, 600) or _rate_limited(f"login-mail:{email}", 8, 600):
             flash("Trop de tentatives de connexion. Réessayez dans quelques minutes.", "error")
             return render_template("login.html", email="", next_url=next_param), 429
-
         password = request.form.get("password", "")
         db = get_db()
         try:
@@ -1637,14 +1581,11 @@ def login():
                 "SELECT id, full_name, email, password_hash, is_verified FROM users WHERE LOWER(email) = ?",
                 (email,),
             ).fetchone()
-
             hash_to_check = user["password_hash"] if user else _DUMMY_PASSWORD_HASH
             password_ok = check_password_hash(hash_to_check, password)
-
             if not user or not password_ok:
                 flash("Adresse e-mail ou mot de passe incorrect.", "error")
                 return render_template("login.html", email=email, next_url=next_param)
-
             if not user["is_verified"]:
                 token = _generate_verify_token(user["email"])
                 verify_url = _build_verify_url(token)
@@ -1658,7 +1599,6 @@ def login():
                 send_verification_email_async(user["email"], user["full_name"], verify_url)
                 flash("Compte non vérifié. Un nouveau lien de confirmation vient de vous être envoyé par e-mail.", "error")
                 return render_template("login.html", email=email, next_url=next_param)
-
             db.execute("UPDATE users SET last_seen = CURRENT_TIMESTAMP WHERE id = ?", (user["id"],))
             db.commit()
             session.clear()
@@ -1669,7 +1609,6 @@ def login():
             db.close()
         flash("Connexion réussie.", "success")
         return redirect(_safe_next_url(next_param))
-
     return render_template("login.html", email="", next_url=next_param)
 
 
@@ -1801,6 +1740,9 @@ def reset_password(token: str):
     return render_template("reset_password.html", token=token)
 
 
+# ==============================================================================
+# ESPACE ADMINISTRATION (BACK-OFFICE)
+# ==============================================================================
 def _render_admin_login(status: int = 200):
     return (
         render_template(
@@ -1902,6 +1844,7 @@ def admin_dashboard():
         "online_users": online_count,
         "total_users": len(users),
     }
+
     return render_template(
         "admin_dashboard.html",
         login_mode=False,
@@ -1957,9 +1900,8 @@ def export_quotations_csv():
         rows = [dict(r) for r in db.execute("SELECT * FROM quotations ORDER BY id DESC").fetchall()]
     finally:
         db.close()
-
     buf = io.StringIO()
-    buf.write("\ufeff")
+    buf.write("\ufeff")  # BOM UTF-8 pour ouverture directe dans Excel
     writer = csv.writer(buf, delimiter=";")
     writer.writerow([
         "ID", "Référence", "Nom", "Entreprise", "Type", "Email", "Téléphone", "Livraison",
@@ -2013,15 +1955,12 @@ def admin_add_product():
     if not name or not description:
         flash("Le nom et la description de l'équipement sont obligatoires.", "error")
         return redirect(url_for("admin_dashboard"))
-
     uploaded_rel = _save_uploaded_image(request.files.get("image_file"))
     image = uploaded_rel or "mikrotik-rb5009.jpg"
     extra = _extended_product_values()
-
     columns = ["name", "category", "brand", "badge", "image", "description"] + list(extra)
     values = [name, category, brand, badge, image, description] + list(extra.values())
     placeholders = ", ".join(["?"] * len(columns))
-
     db = get_db()
     try:
         db.execute(f"INSERT INTO products ({', '.join(columns)}) VALUES ({placeholders})", values)
@@ -2040,15 +1979,12 @@ def admin_edit_product(product_id: int):
     if not name or not description:
         flash("Le nom et la description sont obligatoires.", "error")
         return redirect(url_for("admin_dashboard"))
-
     uploaded_rel = _save_uploaded_image(request.files.get("image_file"))
     extra = _extended_product_values()
-
     assignments = {"name": name, "category": category, "brand": brand, "badge": badge, "description": description}
     if uploaded_rel:
         assignments["image"] = uploaded_rel
     assignments.update(extra)
-
     set_clause = ", ".join(f"{col} = ?" for col in assignments)
     db = get_db()
     try:
@@ -2083,6 +2019,9 @@ def admin_delete_product(product_id: int):
     return redirect(url_for("admin_dashboard"))
 
 
+# ==============================================================================
+# POINT D'ENTRÉE LOCAL
+# ==============================================================================
 if __name__ == "__main__":
     ensure_db_initialized()
     port = int(os.environ.get("PORT", "5000"))

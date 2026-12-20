@@ -1,13 +1,24 @@
+D'accord, voici le fichier complet **`templates/my_quotes.html`**, sans coupure.
+
+Il utilise la classe CSS `.quote-item`, stylise les badges selon le statut de la demande (*Nouveau, En cours, Envoyé, Archivé*), affiche la réponse de l'équipe technique WATEX quand elle est renseignée, et ajoute un bouton de contact WhatsApp direct avec la référence de la demande pré-remplie.
+
+---
+
+### `templates/my_quotes.html` (Complet)
+
+```jinja2
 {% extends "base.html" %}
 
-{% block title %}Mes demandes — WATEX TELECOM{% endblock %}
+{% block title %}Mes demandes de cotation — Espace Client | WATEX TELECOM{% endblock %}
+
+{% block meta_description %}Suivez l'état d'avancement de vos demandes de devis et factures proforma auprès de WATEX TELECOM à Dakar.{% endblock %}
 
 {% block content %}
 <section class="page-hero">
   <div class="container">
-    <span class="eyebrow">ESPACE CLIENT</span>
-    <h1>Mes demandes de devis</h1>
-    <p>Retrouvez ici l'historique de vos demandes et leur statut.</p>
+    <span class="eyebrow">ESPACE PRO CLIENT</span>
+    <h1>Mes demandes de devis &amp; proforma</h1>
+    <p>Retrouvez l'historique complet de vos demandes, l'état de traitement par nos ingénieurs et les réponses de cotation.</p>
   </div>
 </section>
 
@@ -15,49 +26,101 @@
   <div class="container">
 
     {% if quotes %}
-      <div style="display:flex; flex-direction:column; gap:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+        <span style="font-size:14px; color:var(--muted); font-weight:600;">
+          {{ quotes|length }} demande{{ 's' if quotes|length > 1 else '' }} enregistrée{{ 's' if quotes|length > 1 else '' }}
+        </span>
+        <a href="{{ url_for('quote') }}" class="btn primary" style="font-size:14px; padding:10px 18px;">
+          + Nouvelle demande de proforma
+        </a>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:16px;">
         {% for q in quotes %}
-        <article style="border:1px solid #e2e8f0; border-radius:12px; padding:18px; background:#fff;">
-          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center;">
+        <article class="quote-item">
+          
+          <!-- En-tête de la demande -->
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center; border-bottom:1px solid #f1f5f9; padding-bottom:12px;">
             <div>
-              <strong style="font-size:16px;">{{ q.reference or ('Demande #' ~ q.id) }}</strong>
+              <strong style="font-size:17px; color:var(--navy);">{{ q.reference or ('Demande #' ~ q.id) }}</strong>
               <div style="font-size:13px; color:#64748b; margin-top:2px;">
-                {% if q.created_at %}{{ q.created_at[:10] }}{% endif %}
+                Envoyée le : <strong>{% if q.created_at %}{{ q.created_at[:10] }}{% else %}Récemment{% endif %}</strong>
               </div>
             </div>
-            <span class="badge-etat" style="font-weight:700;">
-              {{ q.status or 'Nouveau' }}
-            </span>
+
+            <!-- Badge de statut dynamique -->
+            {% set st = (q.status or 'Nouveau') %}
+            {% if st == 'Envoyé' %}
+              <span class="badge-dakar" style="font-weight:700;">✓ Proforma transmise</span>
+            {% elif st == 'En cours' %}
+              <span class="badge-europe" style="font-weight:700;">⏳ En cours d'étude</span>
+            {% elif st == 'Archivé' %}
+              <span class="badge-etat" style="font-weight:700; color:#64748b; background:#f1f5f9;">Archivée</span>
+            {% else %}
+              <span class="badge-grade" style="font-weight:700;">● Nouvelle demande</span>
+            {% endif %}
           </div>
 
+          <!-- Équipements demandés -->
           {% if q.product %}
-          <p style="margin:12px 0 6px 0; font-size:14px;"><strong>Équipements :</strong> {{ q.product }}</p>
+          <div style="margin:14px 0 8px 0; font-size:14px;">
+            <strong style="color:var(--navy);">Équipements / Services demandés :</strong>
+            <p style="margin:4px 0 0 0; color:#334155; font-weight:600; line-height:1.5;">{{ q.product }}</p>
+          </div>
           {% endif %}
 
+          <!-- Détails / Précisions techniques -->
           {% if q.details %}
-          <p style="margin:0 0 8px 0; font-size:13px; color:#475569; white-space:pre-line;">{{ q.details }}</p>
+          <div style="margin:8px 0 10px 0; font-size:13px; color:#475569; background:#f8fafc; padding:10px 12px; border-radius:8px; border:1px solid #e2e8f0;">
+            <strong style="color:var(--navy); display:block; margin-bottom:2px;">Vos précisions :</strong>
+            <span style="white-space:pre-line;">{{ q.details }}</span>
+          </div>
           {% endif %}
 
+          <!-- Réponse / Note commerciale de WATEX -->
           {% if q.admin_note %}
-          <p style="margin:8px 0 0 0; font-size:13px; background:#f1f7fb; padding:10px; border-radius:8px;">
-            <strong>Réponse WATEX :</strong> {{ q.admin_note }}
-          </p>
+          <div style="margin:12px 0 0 0; font-size:13px; background:#eff8fc; border-left:4px solid var(--blue); padding:12px 14px; border-radius:4px 8px 8px 4px;">
+            <strong style="color:var(--navy); display:block; margin-bottom:2px;">Réponse commerciale WATEX :</strong>
+            <span style="color:#1e40af; font-weight:500; white-space:pre-line;">{{ q.admin_note }}</span>
+          </div>
           {% endif %}
+
+          <!-- Pied de la fiche de demande : Relance WhatsApp -->
+          <div style="margin-top:14px; padding-top:10px; display:flex; justify-content:flex-end; align-items:center; border-top:1px dashed #f1f5f9;">
+            {% set ref_code = q.reference or ('#' ~ q.id) %}
+            <a href="https://wa.me/221771434837?text={{ ('Bonjour WATEX TELECOM, je souhaite faire le suivi de ma demande ' ~ ref_code ~ '.')|urlencode }}"
+               target="_blank" rel="noopener"
+               style="font-size:13px; color:#047857; font-weight:700; display:inline-flex; align-items:center; gap:6px; text-decoration:none;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/></svg>
+              <span>Suivre cette demande sur WhatsApp ➔</span>
+            </a>
+          </div>
+
         </article>
         {% endfor %}
       </div>
 
-      <div style="margin-top:24px;">
-        <a href="{{ url_for('quote') }}" class="btn primary">Nouvelle demande</a>
+      <div style="margin-top:28px; text-align:center;">
+        <a href="{{ url_for('quote') }}" class="btn primary">
+          Faire une nouvelle demande de devis
+        </a>
       </div>
+
     {% else %}
-      <div class="notice" style="background:#f8fafc; border:1px solid #e2e8f0; text-align:center; padding:40px;">
-        <h3 style="margin-top:0;">Aucune demande pour le moment</h3>
-        <p>Vous n'avez pas encore envoyé de demande de devis.</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+      <!-- Aucun devis encore envoyé -->
+      <div class="notice" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:14px; text-align:center; padding:50px 20px; box-shadow:0 8px 24px rgba(15,23,42,.04);">
+        <div style="font-size:42px; margin-bottom:12px;">📋</div>
+        <h3 style="margin-top:0; font-size:22px; color:var(--navy);">Aucune demande pour le moment</h3>
+        <p style="color:var(--muted); max-width:480px; margin:0 auto 24px;">
+          Vous n'avez pas encore transmis de demande de cotation proforma. Notre équipe commerciale répond sous 2h ouvrées.
+        </p>
+        <a href="{{ url_for('quote') }}" class="btn primary">
+          Demander une proforma maintenant
+        </a>
       </div>
     {% endif %}
 
   </div>
 </section>
 {% endblock %}
+```

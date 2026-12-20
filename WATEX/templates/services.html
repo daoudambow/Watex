@@ -10,189 +10,253 @@
 {% block content %}
 <section class="page-hero">
   <div class="container">
-    <span class="eyebrow">SERVICES</span>
-    <h1>Nos services techniques</h1>
-    <p>WATEX TELECOM ne vend pas seulement du matériel : nous intervenons aussi sur le terrain pour installer, configurer et maintenir vos équipements réseau, fibre et vidéosurveillance à Dakar.</p>
+    <span class="eyebrow">SERVICES TECHNIQUES DAKAR</span>
+    <h1>Nos services d'installation & de maintenance</h1>
+    <p>WATEX TELECOM ne vend pas seulement du matériel : nos équipes d'ingénieurs et techniciens interviennent sur site pour concevoir, installer, certifier et maintenir vos infrastructures réseau, fibre et sécurité.</p>
   </div>
 </section>
 
 <section class="section">
   <div class="container">
 
-    <h2>Services d'installation et configuration</h2>
+    <!-- 1. Réseau & Wi-Fi -->
+    <div class="section-header-block">
+      <h2>Installation et configuration réseau</h2>
+      <p class="section-subtext">Déploiement d'équipements certifiés Cisco, MikroTik et Ubiquiti.</p>
+    </div>
 
     <div class="service-grid">
-
       <article class="service-card">
         <h3>Installation et configuration réseau</h3>
         <p>Nous installons et configurons vos switches Cisco, routeurs MikroTik et points d'accès Ubiquiti : VLAN, PoE, routage, firewall, VPN, mise en service complète.</p>
-        <p><strong>À partir de :</strong> 75 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 75 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Installation et configuration réseau') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
         <h3>Configuration routeurs MikroTik (RouterOS)</h3>
         <p>Configuration complète de RouterOS : routage, firewall, VPN, QoS, VLAN, Bridge, hotspot. Formation de votre équipe à l'interface Winbox incluse.</p>
-        <p><strong>À partir de :</strong> 50 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 50 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Configuration MikroTik RouterOS') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
         <h3>Configuration switches Cisco</h3>
         <p>Configuration de Cisco Catalyst : VLAN, PoE, stacking, Spanning Tree, port security, mise à jour firmware, sauvegarde de configuration.</p>
-        <p><strong>À partir de :</strong> 60 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 60 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Configuration switches Cisco') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
         <h3>Installation Wi-Fi professionnel</h3>
         <p>Déploiement Ubiquiti UniFi : plan de couverture, points d'accès (U6 Pro, U7 Pro), contrôleur, portail captif, réseau invité, VLAN, gestion centralisée.</p>
-        <p><strong>À partir de :</strong> 100 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 100 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Installation Wi-Fi Pro UniFi') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
-
     </div>
 
-    <h2>Services vidéosurveillance et sécurité</h2>
+    <!-- 2. Vidéosurveillance & Sécurité -->
+    <div class="section-header-block" style="margin-top: 50px;">
+      <h2>Services vidéosurveillance et sécurité</h2>
+      <p class="section-subtext">Protection de vos locaux d'entreprise, entrepôts et résidences.</p>
+    </div>
 
     <div class="service-grid">
-
       <article class="service-card">
-        <h3>Installation de vidéosurveillance IP</h3>
+        <h3>Installation vidéosurveillance IP</h3>
         <p>Pose de caméras IP Hikvision et Dahua, câblage PoE, configuration NVR, accès distant mobile (Hik-Connect, DMSS), formation à l'utilisation.</p>
-        <p><strong>À partir de :</strong> 150 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 150 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Installation vidéosurveillance IP') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
         <h3>Installation contrôle d'accès</h3>
         <p>Mise en place de panneaux ZKTeco C3-200, lecteurs RFID KR500E, gâches électriques, boutons de sortie, configuration anti-passback et plages horaires.</p>
-        <p><strong>À partir de :</strong> 120 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 120 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Contrôle d accès ZKTeco') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
         <h3>Installation interphonie IP</h3>
         <p>Pose de moniteurs Hikvision DS-KH, platines de rue, configuration réseau PoE, renvoi d'appel sur mobile, ouverture à distance.</p>
-        <p><strong>À partir de :</strong> 80 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 80 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Interphonie IP Hikvision') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
         <h3>Audit de sécurité réseau</h3>
         <p>Diagnostic de votre infrastructure, vérification des VLAN, règles firewall, mots de passe, mises à jour firmware, rapport écrit avec plan d'action.</p>
-        <p><strong>À partir de :</strong> 150 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 150 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Audit sécurité réseau') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
-
     </div>
 
-    <h2>Services fibre optique et FTTH</h2>
+    <!-- 3. Fibre optique & FTTH -->
+    <div class="section-header-block" style="margin-top: 50px;">
+      <h2>Services fibre optique et FTTH</h2>
+      <p class="section-subtext">Raccordement, soudure de précision et certification réflectométrique.</p>
+    </div>
 
     <div class="service-grid">
-
       <article class="service-card">
         <h3>Déploiement FTTH</h3>
-        <p>Tirage de câble fibre, soudure avec Signal Fire AI-9, tests OTDR, raccordement, mise en service des prises FTTH.</p>
-        <p><strong>À partir de :</strong> 15 000 FCFA / prise</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <p>Tirage de câble fibre, soudure avec soudeuse de précision (Signal Fire AI-9), tests OTDR, raccordement, mise en service des prises FTTH.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 15 000 FCFA <span style="font-size:12px; font-weight:normal; color:var(--muted);">/ prise</span></div>
+          <a href="{{ url_for('quote', service='Déploiement FTTH') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
         <h3>Soudure fibre optique</h3>
-        <p>Intervention ponctuelle ou chantier complet : soudure, mesure de perte d'insertion, tests OTDR, rapport de mesures.</p>
-        <p><strong>À partir de :</strong> 8 000 FCFA / soudure</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <p>Intervention ponctuelle ou chantier complet : soudure fusion, mesure d'atténuation, tests OTDR et rapport de mesures d'ingénierie.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 8 000 FCFA <span style="font-size:12px; font-weight:normal; color:var(--muted);">/ soudure</span></div>
+          <a href="{{ url_for('quote', service='Soudure fibre optique') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
-        <h3>Dépannage fibre optique</h3>
-        <p>Localisation de coupure, réparation, remplacement de connecteurs, test OTDR, remise en service rapide.</p>
-        <p><strong>À partir de :</strong> 75 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <h3>Dépannage fibre optique d'urgence</h3>
+        <p>Localisation précise de coupure au réflectomètre (OTDR), réparation immédiate, remplacement de connecteurs, remise en service express.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 75 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Dépannage coupure fibre') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
-
     </div>
 
-    <h2>Services infrastructure et câblage</h2>
+    <!-- 4. Câblage & Baies -->
+    <div class="section-header-block" style="margin-top: 50px;">
+      <h2>Services infrastructure et câblage</h2>
+      <p class="section-subtext">Câblage banalisé cuivre et intégration en baie technique.</p>
+    </div>
 
     <div class="service-grid">
-
       <article class="service-card">
-        <h3>Câblage structuré</h3>
-        <p>Installation de câblage Cat 6A, baies 19", patch panels, organisation, étiquetage, tests de certification.</p>
-        <p><strong>À partir de :</strong> 3 000 FCFA / point</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <h3>Câblage structuré cuivre</h3>
+        <p>Installation de câblage Cat 6 / Cat 6A, patch panels, organisation, repérage et étiquetage, tests de continuité et certification.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 3 000 FCFA <span style="font-size:12px; font-weight:normal; color:var(--muted);">/ point</span></div>
+          <a href="{{ url_for('quote', service='Câblage structuré Cat 6A') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
         <h3>Installation de baies 19"</h3>
-        <p>Pose de baies murales ou en rack, montage du matériel, gestion du câblage, ventilation, mise à la terre.</p>
-        <p><strong>À partir de :</strong> 50 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <p>Pose de baies murales ou en rack au sol, montage des équipements, organisation des cordons, ventilation, PDU et mise à la terre.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 50 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Montage baie brassage 19') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
         <h3>Installation de serveurs rack</h3>
-        <p>Mise en rack de serveurs Dell PowerEdge, configuration iDRAC, RAID, BIOS, installation de système de base.</p>
-        <p><strong>À partir de :</strong> 100 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <p>Mise en rack de serveurs Dell PowerEdge, configuration iDRAC, grappe RAID, BIOS, installation de l'hyperviseur ou système de base.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 100 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Installation serveurs Dell') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
-
     </div>
 
-    <h2>Services récurrents et support</h2>
+    <!-- 5. Maintenance & Support -->
+    <div class="section-header-block" style="margin-top: 50px;">
+      <h2>Services récurrents et infogérance</h2>
+      <p class="section-subtext">Assurez la haute disponibilité et la pérennité de votre SI.</p>
+    </div>
 
     <div class="service-grid">
-
       <article class="service-card">
         <h3>Maintenance réseau mensuelle</h3>
-        <p>Visite mensuelle, vérification des équipements, mise à jour firmware, sauvegarde de configuration, support prioritaire WhatsApp/téléphone.</p>
-        <p><strong>À partir de :</strong> 25 000 FCFA / mois</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <p>Visite préventive mensuelle, audit d'état, sauvegardes des configs routeurs/switches, mise à jour firmware, hotline prioritaire WhatsApp/téléphone.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 25 000 FCFA <span style="font-size:12px; font-weight:normal; color:var(--muted);">/ mois</span></div>
+          <a href="{{ url_for('quote', service='Contrat maintenance mensuelle') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
         <h3>Support technique à distance</h3>
-        <p>Hotline WhatsApp ou téléphone pour les clients ayant acheté du matériel WATEX. Diagnostic et résolution à distance, intervention sur site si nécessaire.</p>
-        <p><strong>Inclus 30 jours</strong> après installation</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <p>Assistance rapide par WhatsApp ou téléphone pour nos clients. Diagnostic, résolution à distance, et déclenchement d'intervention sur site sous 4h.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>Garantie :</small> Inclus 30 jours après pose</div>
+          <a href="{{ url_for('contact') }}" class="btn secondary">Contacter le support</a>
+        </div>
       </article>
 
       <article class="service-card">
-        <h3>Contrat de maintenance annuel</h3>
-        <p>Contrat annuel avec visites programmées, priorité d'intervention, temps de réponse garanti, pièces de remplacement incluses selon formule.</p>
-        <p><strong>Sur devis</strong></p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <h3>Contrat d'infogérance annuel (SLA)</h3>
+        <p>Engagement de service (SLA), pièces de rechange disponibles en stock à Dakar, maintenance préventive et curative illimitée.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>Tarification :</small> Sur devis personnalisé</div>
+          <a href="{{ url_for('quote', service='Contrat infogérance SLA annuel') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
-
     </div>
 
-    <h2>Conseil et formation</h2>
+    <!-- 6. Conseil & Formation -->
+    <div class="section-header-block" style="margin-top: 50px;">
+      <h2>Conseil, audit et formation</h2>
+      <p class="section-subtext">Montez en compétences et sécurisez vos investissements IT.</p>
+    </div>
 
     <div class="service-grid">
-
       <article class="service-card">
-        <h3>Étude et chiffrage réseau</h3>
-        <p>Analyse de votre besoin, proposition d'architecture, liste de matériel, chiffrage complet. Déduit si vous commandez chez WATEX.</p>
-        <p><strong>À partir de :</strong> 75 000 FCFA</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <h3>Étude et chiffrage réseau B2B</h3>
+        <p>Analyse de site, rédaction d'architecture réseau cible, nomenclature complète du matériel. <em>Montant déduit à 100% lors de votre commande d'équipements</em>.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 75 000 FCFA</div>
+          <a href="{{ url_for('quote', service='Etude et architecture réseau') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
-        <h3>Formation équipe IT</h3>
-        <p>Session 1 à 2 jours sur RouterOS, Cisco IOS, UniFi ou vidéosurveillance. Support de cours et exercices pratiques remis.</p>
-        <p><strong>À partir de :</strong> 150 000 FCFA / session</p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <h3>Formation pratique équipe IT</h3>
+        <p>Ateliers de 1 à 2 jours sur MikroTik RouterOS, Cisco IOS, contrôleur UniFi ou logiciels NVR/vidéosurveillance. Travaux pratiques sur maquettes réelles.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>À partir de</small> 150 000 FCFA <span style="font-size:12px; font-weight:normal; color:var(--muted);">/ session</span></div>
+          <a href="{{ url_for('quote', service='Formation technique équipe IT') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
 
       <article class="service-card">
-        <h3>Accompagnement projet</h3>
-        <p>Assistance pour le choix du matériel, la rédaction du cahier des charges, le suivi de déploiement sur plusieurs sites.</p>
-        <p><strong>Sur devis</strong></p>
-        <a href="{{ url_for('quote') }}" class="btn primary">Demander un devis</a>
+        <h3>Assistance à maîtrise d'ouvrage (AMOA)</h3>
+        <p>Aide à la rédaction de cahiers des charges, dépouillement d'offres techniques et supervision des prestataires télécom lors de vos projets d'envergure.</p>
+        <div class="service-card-footer">
+          <div class="service-price"><small>Tarification :</small> Sur devis</div>
+          <a href="{{ url_for('quote', service='AMOA Projet Télécom') }}" class="btn primary">Demander un devis</a>
+        </div>
       </article>
+    </div>
 
+    <!-- Encart WhatsApp Direct -->
+    <div class="wa-box" style="margin-top: 50px; padding: 26px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+      <div>
+        <strong style="font-size: 18px;">Besoin d'un chiffrage urgent pour un appel d'offres ou un chantier ?</strong>
+        <p style="margin: 4px 0 0 0; font-size: 14px;">Nos ingénieurs vous répondent directement sur WhatsApp avec une estimation rapide ou planifient une visite sur site.</p>
+      </div>
+      <a href="https://wa.me/221771434837?text={{ 'Bonjour WATEX TELECOM, je souhaite un devis pour une prestation technique.'|urlencode }}" target="_blank" rel="noopener">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/></svg>
+        <span>Contacter par WhatsApp</span>
+      </a>
     </div>
 
   </div>
