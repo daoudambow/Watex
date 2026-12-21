@@ -1,6 +1,6 @@
 /* ==============================================================================
    WATEX TELECOM — FEUILLE DE STYLE PRINCIPALE
-   Charte graphique B2B : Bleu télécom (#0284C7), Bleu nuit (#0F172A), Cyan (#08D5E8)
+   Charte graphique B2B : Bleu télécom (#0369a1), Bleu nuit (#0F172A), Cyan (#08D5E8)
    ============================================================================== */
 
 :root {
@@ -299,7 +299,7 @@ h1, h2, h3, p {
 }
 
 /* ==============================================================================
-   SECTION HERO (ACCUEIL)
+   SECTION HERO (ACCUEIL + VIDÉO ANIMÉE DE FOND)
    ============================================================================== */
 .hero {
   position: relative;
@@ -311,17 +311,44 @@ h1, h2, h3, p {
   overflow: hidden;
 }
 
+/* Vidéo de fond du Hero (chargement différé + fondu fluide) */
+.hero-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity .8s ease;
+  pointer-events: none;
+}
+
+.hero-video.is-ready {
+  opacity: 1;
+}
+
+/* Voile bleu nuit par-dessus la vidéo pour garder un texte blanc parfaitement lisible */
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(135deg, rgba(15, 23, 42, .88) 0%, rgba(15, 23, 42, .70) 55%, rgba(3, 105, 161, .45) 100%);
+  pointer-events: none;
+}
+
 .hero::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 2;
   background: radial-gradient(1200px 400px at 80% 20%, rgba(8,213,232,.18), transparent 60%);
   pointer-events: none;
 }
 
 .hero > .container {
   position: relative;
-  z-index: 1;
+  z-index: 3;
 }
 
 .hero-grid {
