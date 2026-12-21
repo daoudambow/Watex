@@ -11,7 +11,13 @@
 
 {% block content %}
 <section class="hero">
-  <video class="hero-video" muted loop playsinline preload="metadata"
+  <video class="hero-video"
+         autoplay
+         muted
+         loop
+         playsinline
+         webkit-playsinline
+         preload="auto"
          poster="{{ url_for('static', filename='img/hero-bg.jpg') }}">
     <source src="{{ url_for('static', filename='video/hero.mp4') }}" type="video/mp4">
   </video>

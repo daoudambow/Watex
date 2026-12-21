@@ -57,7 +57,7 @@ h1, h2, h3, p {
   border-bottom: 1px solid #e8eef4;
   position: sticky;
   top: 0;
-  z-index: 300; /* Priorité supérieure au voile sombre mobile */
+  z-index: 300;
 }
 
 .nav-wrap {
@@ -103,7 +103,6 @@ h1, h2, h3, p {
   color: var(--blue);
 }
 
-/* Effet de soulignement dynamique au survol des liens */
 .site-header nav > a:not(.nav-cta):not(.nav-login-link):not(.nav-register-link)::after {
   content: "";
   position: absolute;
@@ -121,7 +120,6 @@ h1, h2, h3, p {
   transform: scaleX(1);
 }
 
-/* Bouton d'action principal (CTA Devis) */
 .nav-cta {
   background: var(--blue) !important;
   color: var(--white) !important;
@@ -271,7 +269,6 @@ h1, h2, h3, p {
   color: #b91c1c;
 }
 
-/* Éléments masqués sur grand écran */
 .nav-mobile-account {
   display: none;
 }
@@ -309,26 +306,28 @@ h1, h2, h3, p {
   padding: 100px 0 110px;
   color: var(--white);
   overflow: hidden;
+  min-height: 560px;
 }
 
-/* Vidéo de fond du Hero (chargement différé + fondu fluide) */
 .hero-video {
   position: absolute;
-  inset: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center center;
   z-index: 0;
-  opacity: 0;
-  transition: opacity .8s ease;
-  pointer-events: none;
-}
-
-.hero-video.is-ready {
   opacity: 1;
+  display: block;
+  pointer-events: none;
+  background: #0f172a;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
 }
 
-/* Voile bleu nuit par-dessus la vidéo pour garder un texte blanc parfaitement lisible */
 .hero-overlay {
   position: absolute;
   inset: 0;
@@ -762,7 +761,6 @@ h1, h2, h3, p {
   color: var(--muted);
 }
 
-/* Badges de disponibilité et garantie */
 .badge-dakar,
 .badge-europe,
 .badge-grade,
@@ -991,7 +989,6 @@ h1, h2, h3, p {
 .full { width: 100%; }
 .small-note { font-size: 13px; color: var(--muted); }
 
-/* Lignes dynamiques d'équipements (Devis) */
 .ligne {
   display: grid;
   grid-template-columns: 1fr 100px 42px;
@@ -1019,7 +1016,6 @@ h1, h2, h3, p {
   background: #fee2e2;
 }
 
-/* Blocs d'informations latérales */
 .info-panel {
   background: #eff8fc;
   border-left: 4px solid var(--blue);
@@ -1270,11 +1266,11 @@ h1, h2, h3, p {
 }
 
 /* ==============================================================================
-   BOUTON FLOTTANT WHATSAPP (LOGO ROND OFFICIEL, PLACÉ AU-DESSUS DU CHAT)
+   BOUTON FLOTTANT WHATSAPP
    ============================================================================== */
 .wa-float {
   position: fixed;
-  bottom: 90px; /* Positionné AU-DESSUS du bouton de chat qui est à bottom: 20px */
+  bottom: 90px;
   right: 20px !important;
   width: 58px;
   height: 58px;
@@ -1283,7 +1279,7 @@ h1, h2, h3, p {
   background: var(--whatsapp);
   color: #ffffff !important;
   box-shadow: 0 8px 22px rgba(37, 211, 102, .42);
-  z-index: 9990; /* Toujours en dessous de la fenêtre du chat ouvert */
+  z-index: 9990;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1296,7 +1292,7 @@ h1, h2, h3, p {
 }
 
 .wa-float span {
-  display: none; /* Affiche uniquement le logo WhatsApp officiel */
+  display: none;
 }
 
 .wa-float:hover {
@@ -1304,14 +1300,13 @@ h1, h2, h3, p {
   box-shadow: 0 10px 28px rgba(37, 211, 102, .55);
 }
 
-/* Masque automatiquement le bouton WhatsApp dès que le chat est ouvert */
 body.wx-chat-open .wa-float {
   opacity: 0;
   pointer-events: none;
 }
 
 /* ==============================================================================
-   WIDGET CHATBOT MODERNE (FORME ARRONDIE TYPE INTERCOM/CRISP, CALÉE À DROITE)
+   WIDGET CHATBOT
    ============================================================================== */
 .wx-chat {
   position: fixed;
@@ -1321,7 +1316,6 @@ body.wx-chat-open .wa-float {
   font-family: inherit;
 }
 
-/* Bouton déclencheur rond flottant (état fermé) */
 .wx-toggle {
   position: relative;
   width: 58px;
@@ -1358,7 +1352,6 @@ body.wx-chat-open .wa-float {
   display: none;
 }
 
-/* Fenêtre de discussion ouverte (coins doux arrondis, flottante à droite) */
 .wx-panel {
   width: 370px;
   max-width: calc(100vw - 32px);
@@ -1367,7 +1360,7 @@ body.wx-chat-open .wa-float {
   flex-direction: column;
   background: #ffffff;
   border: 1px solid rgba(226, 232, 240, .95);
-  border-radius: 26px; /* Coins doux et modernes */
+  border-radius: 26px;
   overflow: hidden;
   box-shadow: 0 22px 60px rgba(15, 23, 42, .26), 0 4px 14px rgba(15, 23, 42, .08);
   transform-origin: bottom right;
@@ -1383,7 +1376,6 @@ body.wx-chat-open .wa-float {
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* En-tête du chat */
 .wx-head {
   display: flex;
   justify-content: space-between;
@@ -1459,7 +1451,6 @@ body.wx-chat-open .wa-float {
   background: rgba(255, 255, 255, .28);
 }
 
-/* Zone des bulles de messages */
 .wx-log {
   flex: 1;
   overflow-y: auto;
@@ -1496,7 +1487,6 @@ body.wx-chat-open .wa-float {
   border-radius: 18px 18px 4px 18px;
 }
 
-/* Cartes de produits suggérés & actions */
 .wx-cards {
   display: flex;
   flex-direction: column;
@@ -1542,7 +1532,6 @@ body.wx-chat-open .wa-float {
   text-decoration: none;
 }
 
-/* Puces de réponses rapides cliquables */
 .wx-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1571,7 +1560,6 @@ body.wx-chat-open .wa-float {
   background: #f0f9ff;
 }
 
-/* Barre de saisie en pilule + bouton d'envoi rond */
 .wx-form {
   display: flex;
   align-items: center;
@@ -1620,7 +1608,6 @@ body.wx-chat-open .wa-float {
   transform: scale(1.05);
 }
 
-/* Lien WhatsApp en pied de fenêtre de chat */
 .wx-wa {
   display: block;
   text-align: center;
@@ -1680,7 +1667,7 @@ body.wx-chat-open .wa-float {
 }
 
 /* ==============================================================================
-   SECTION SERVICES (GRILLE & CARTES ALIGNÉES)
+   SECTION SERVICES
    ============================================================================== */
 .section-header-block {
   margin-bottom: 22px;
@@ -1738,7 +1725,7 @@ body.wx-chat-open .wa-float {
 }
 
 .service-card-footer {
-  margin-top: auto; /* Aligne parfaitement les boutons en bas de chaque carte */
+  margin-top: auto;
   padding-top: 14px;
   border-top: 1px dashed var(--line);
 }
@@ -1809,6 +1796,16 @@ body.wx-chat-open .wa-float {
   .section {
     padding: 56px 0;
   }
+  .hero {
+    min-height: 640px;
+    padding: 72px 0 80px;
+  }
+  .hero-video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
   .category-grid,
   .product-grid,
   .form-row {
@@ -1839,7 +1836,6 @@ body.wx-chat-open .wa-float {
     padding: 22px;
   }
 
-  /* WhatsApp logo rond compact sur mobile : empilé AU-DESSUS du chat */
   .wa-float {
     bottom: 78px;
     right: 12px !important;
@@ -1850,14 +1846,13 @@ body.wx-chat-open .wa-float {
     border-radius: 50%;
   }
   .wa-float span {
-    display: none; /* Masque le libellé pour ne garder que l'icône WhatsApp */
+    display: none;
   }
   .wa-float svg {
     width: 28px;
     height: 28px;
   }
 
-  /* Fenêtre de chat sur smartphone : carte flottante arrondie calée à droite (non pleine largeur) */
   .wx-chat {
     right: 12px;
     bottom: 14px;
@@ -1867,12 +1862,12 @@ body.wx-chat-open .wa-float {
     height: 52px;
   }
   .wx-panel {
-    width: min(330px, 85vw); /* Reste calée à droite sans prendre 100% du téléphone */
+    width: min(330px, 85vw);
     height: min(470px, 72dvh);
     border-radius: 22px;
   }
   .wx-form input {
-    font-size: 16px; /* Empêche le zoom automatique sur iPhone */
+    font-size: 16px;
   }
 }
 
@@ -1936,7 +1931,6 @@ body.wx-chat-open .wa-float {
     font-size: 18px;
   }
 
-  /* TIROIR MOBILE : Resserré et élégant (ne bloque plus tout l'écran) */
   .site-header nav {
     position: fixed;
     top: 64px;
@@ -1944,7 +1938,7 @@ body.wx-chat-open .wa-float {
     bottom: 0;
     height: calc(100vh - 64px);
     height: calc(100dvh - 64px);
-    width: min(260px, 70vw); /* Largeur idéale : laisse voir le reste de la page à droite */
+    width: min(260px, 70vw);
     background: #ffffff;
     box-shadow: 6px 0 24px rgba(15,23,42,.15);
     flex-direction: column;
@@ -2015,7 +2009,6 @@ body.wx-chat-open .wa-float {
     min-width: 0;
   }
 
-  /* Voile d'arrière-plan semi-transparent */
   .nav-overlay {
     display: block;
     position: fixed;
@@ -2029,7 +2022,6 @@ body.wx-chat-open .wa-float {
   }
 }
 
-/* Verrouillage du scroll quand le tiroir est déployé */
 body.nav-open {
   overflow: hidden;
   overscroll-behavior: contain;
