@@ -5,6 +5,10 @@
 {% block og_title %}WATEX — Matériel réseau & télécom B2B à Dakar{% endblock %}
 {% block og_description %}Centrale d'achat B2B de matériel réseau, fibre optique et télécom. Facture proforma sous 2 h. Stock Dakar et express Europe.{% endblock %}
 
+{% block extra_head %}
+  <link rel="preload" as="image" href="{{ url_for('static', filename='img/hero-bg.jpg') }}" fetchpriority="high">
+{% endblock %}
+
 {% block content %}
 <section class="hero">
   <div class="container hero-grid">
@@ -26,7 +30,12 @@
     </div>
 
     <div class="hero-mark">
-      <img src="{{ url_for('static', filename='img/cisco-2960x.jpg') }}" alt="Switch Cisco Catalyst 2960-X">
+      <img src="{{ url_for('static', filename='img/cisco-2960x.jpg') }}"
+           alt="Switch Cisco Catalyst 2960-X"
+           width="800" height="436"
+           style="height:auto;"
+           fetchpriority="high"
+           decoding="async">
     </div>
   </div>
 </section>
@@ -35,12 +44,12 @@
   <div class="container">
     <small>Marques disponibles</small>
     <div class="brand-logos">
-      <img src="{{ url_for('static', filename='img/cisco.webp') }}" alt="Cisco" loading="lazy">
-      <img src="{{ url_for('static', filename='img/mikrotik.webp') }}" alt="MikroTik" loading="lazy">
-      <img src="{{ url_for('static', filename='img/ubiquiti.webp') }}" alt="Ubiquiti" loading="lazy">
-      <img src="{{ url_for('static', filename='img/signalfire.webp') }}" alt="Signal Fire" loading="lazy">
-      <img src="{{ url_for('static', filename='img/dell.webp') }}" alt="Dell" loading="lazy">
-      <img src="{{ url_for('static', filename='img/yealink.webp') }}" alt="Yealink" loading="lazy">
+      <img src="{{ url_for('static', filename='img/cisco.webp') }}" alt="Cisco" width="36" height="36" loading="lazy" decoding="async">
+      <img src="{{ url_for('static', filename='img/mikrotik.webp') }}" alt="MikroTik" width="36" height="36" loading="lazy" decoding="async">
+      <img src="{{ url_for('static', filename='img/ubiquiti.webp') }}" alt="Ubiquiti" width="36" height="36" loading="lazy" decoding="async">
+      <img src="{{ url_for('static', filename='img/signalfire.webp') }}" alt="Signal Fire" width="36" height="36" loading="lazy" decoding="async">
+      <img src="{{ url_for('static', filename='img/dell.webp') }}" alt="Dell" width="36" height="36" loading="lazy" decoding="async">
+      <img src="{{ url_for('static', filename='img/yealink.webp') }}" alt="Yealink" width="36" height="36" loading="lazy" decoding="async">
     </div>
   </div>
 </section>
