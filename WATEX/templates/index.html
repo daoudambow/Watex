@@ -11,6 +11,12 @@
 
 {% block content %}
 <section class="hero">
+  <video class="hero-video" muted loop playsinline preload="metadata"
+         poster="{{ url_for('static', filename='img/hero-bg.jpg') }}">
+    <source src="{{ url_for('static', filename='video/hero.mp4') }}" type="video/mp4">
+  </video>
+  <div class="hero-overlay"></div>
+
   <div class="container hero-grid">
     <div class="hero-copy">
       <span class="eyebrow">CENTRALE D'ACHAT B2B · DAKAR</span>
