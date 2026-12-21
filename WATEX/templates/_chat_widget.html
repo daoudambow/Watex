@@ -1,19 +1,23 @@
 {% set wa_digits = (whatsapp_number or '')|replace('+', '')|replace(' ', '') %}
 <div id="wx-chat" class="wx-chat" data-endpoint="{{ url_for('api_chat') }}">
 
-  {# Bouton flottant : petit cercle avec icône #}
+  {# Bouton flottant rond (fermé) #}
   <button type="button" class="wx-toggle" aria-expanded="false" aria-controls="wx-panel" aria-label="Ouvrir l'assistant WATEX">
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path d="M12 3C6.48 3 2 6.94 2 11.8C2 14.1 3 16.18 4.66 17.72L4 21L7.6 19.2C9 19.62 10.46 19.86 12 19.86C17.52 19.86 22 15.92 22 11.06V11.8C22 6.94 17.52 3 12 3Z" fill="currentColor"/>
     </svg>
+    <span class="wx-online-dot" aria-hidden="true"></span>
   </button>
 
-  {# Panneau, caché par défaut #}
+  {# Fenêtre ouverte : carte moderne arrondie, calée à droite #}
   <section id="wx-panel" class="wx-panel" role="dialog" aria-label="Assistant WATEX TELECOM" hidden>
     <header class="wx-head">
-      <div>
-        <strong>WATEX TELECOM</strong>
-        <small>Catalogue &amp; proforma sous {{ quote_sla or '2 h' }}</small>
+      <div class="wx-head-brand">
+        <span class="wx-avatar" aria-hidden="true">W<i></i></span>
+        <div>
+          <strong>WATEX TELECOM</strong>
+          <small>Catalogue &amp; proforma sous {{ quote_sla or '2 h' }}</small>
+        </div>
       </div>
       <button type="button" class="wx-close" aria-label="Fermer">×</button>
     </header>
@@ -29,7 +33,11 @@
 
     <form class="wx-form" autocomplete="off">
       <input type="text" name="message" maxlength="300" placeholder="Référence, marque, besoin…" required>
-      <button type="submit">Envoyer</button>
+      <button type="submit" aria-label="Envoyer">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M3.4 20.4L21 12 3.4 3.6 3.4 10l12 2-12 2z"/>
+        </svg>
+      </button>
     </form>
 
     {% if wa_digits %}
@@ -41,54 +49,331 @@
 </div>
 
 <style>
-  .wx-chat { position: fixed; right: 20px; bottom: 20px; z-index: 1000; font-family: inherit; }
+  .wx-chat {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 10000;
+    font-family: inherit;
+  }
 
+  /* Cache le bouton flottant WhatsApp quand le chat est ouvert (aucun chevauchement) */
+  body.wx-chat-open .wa-float {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  /* Bouton rond fermé */
   .wx-toggle {
-    width: 56px; height: 56px;
-    border: 0; border-radius: 50%;
-    background: #0f172a; color: #fff;
-    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    width: 58px;
+    height: 58px;
+    border: 0;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0284c7 0%, #0f172a 100%);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    box-shadow: 0 10px 26px rgba(15,23,42,.35);
-    transition: transform .15s ease;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, .35);
+    transition: transform .2s ease, box-shadow .2s ease;
   }
-  .wx-toggle:hover { transform: scale(1.05); }
-  .wx-chat.is-open .wx-toggle { display: none; }
+  .wx-toggle:hover {
+    transform: scale(1.07);
+    box-shadow: 0 14px 32px rgba(2, 132, 199, .45);
+  }
+  .wx-online-dot {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #10b981;
+    border: 2px solid #ffffff;
+  }
+  .wx-chat.is-open .wx-toggle {
+    display: none;
+  }
 
+  /* Fenêtre ouverte : coins très arrondis, proportions d'un chat prod (Intercom/Crisp) */
   .wx-panel {
-    width: min(370px, calc(100vw - 32px));
-    max-height: min(540px, calc(100dvh - 100px));
-    display: flex; flex-direction: column;
-    background: #fff; border: 1px solid #e2e8f0; border-radius: 14px;
+    width: 370px;
+    max-width: calc(100vw - 32px);
+    height: min(520px, calc(100dvh - 48px));
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+    border: 1px solid rgba(226, 232, 240, .95);
+    border-radius: 26px;
     overflow: hidden;
-    box-shadow: 0 18px 44px rgba(15,23,42,.22);
+    box-shadow: 0 22px 60px rgba(15, 23, 42, .26), 0 4px 14px rgba(15, 23, 42, .08);
+    transform-origin: bottom right;
+    animation: wxPopIn .24s cubic-bezier(.16, 1, .3, 1);
   }
-  .wx-panel[hidden] { display: none; }
+  .wx-panel[hidden] {
+    display: none;
+  }
 
-  .wx-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: #0f172a; color: #fff; }
-  .wx-head small { display: block; color: #cbd5e1; }
-  .wx-close { border: 0; background: transparent; color: #fff; font-size: 22px; cursor: pointer; line-height: 1; }
+  @keyframes wxPopIn {
+    from { opacity: 0; transform: translateY(16px) scale(.9); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
 
-  .wx-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-  .wx-msg { max-width: 88%; padding: 9px 12px; border-radius: 12px; font-size: 14px; white-space: pre-wrap; }
-  .wx-bot { align-self: flex-start; background: #f1f5f9; color: #0f172a; }
-  .wx-user { align-self: flex-end; background: #0284c7; color: #fff; }
+  /* En-tête */
+  .wx-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 18px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #ffffff;
+  }
+  .wx-head-brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .wx-avatar {
+    position: relative;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #0284c7;
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 16px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .wx-avatar i {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #10b981;
+    border: 2px solid #0f172a;
+  }
+  .wx-head strong {
+    display: block;
+    font-size: 14.5px;
+    letter-spacing: .2px;
+  }
+  .wx-head small {
+    display: block;
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 1px;
+  }
+  .wx-close {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .14);
+    color: #ffffff;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    transition: background .15s ease;
+  }
+  .wx-close:hover {
+    background: rgba(255, 255, 255, .28);
+  }
 
-  .wx-cards { display: flex; flex-direction: column; gap: 6px; }
-  .wx-card { border: 1px solid #e2e8f0; border-left: 4px solid #0284c7; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
-  .wx-card a { font-size: 13px; font-weight: 600; color: #0369a1; text-decoration: none; }
+  /* Messages */
+  .wx-log {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .wx-msg {
+    max-width: 86%;
+    padding: 10px 14px;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .wx-bot {
+    align-self: flex-start;
+    background: #ffffff;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px 18px 18px 4px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, .04);
+  }
+  .wx-user {
+    align-self: flex-end;
+    background: #0284c7;
+    color: #ffffff;
+    border-radius: 18px 18px 4px 18px;
+  }
 
-  .wx-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-  .wx-actions a { font-size: 12px; font-weight: 600; padding: 6px 10px; border: 1px solid #0284c7; border-radius: 999px; color: #0369a1; text-decoration: none; }
+  /* Cartes produits & actions */
+  .wx-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .wx-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #0284c7;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .wx-card a {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0369a1;
+    text-decoration: none;
+  }
+  .wx-card a:hover {
+    text-decoration: underline;
+  }
 
-  .wx-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
-  .wx-chips button { border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 5px 10px; font-size: 12px; cursor: pointer; }
+  .wx-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .wx-actions a {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border: 1px solid #0284c7;
+    border-radius: 999px;
+    color: #0369a1;
+    background: #f0f9ff;
+    text-decoration: none;
+  }
 
-  .wx-form { display: flex; border-top: 1px solid #e2e8f0; }
-  .wx-form input { flex: 1; border: 0; padding: 10px 12px; outline: none; }
-  .wx-form button { border: 0; background: #0284c7; color: #fff; padding: 0 14px; font-weight: 600; cursor: pointer; }
+  /* Puces rapides */
+  .wx-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-top: 1px solid #eef2f6;
+  }
+  .wx-chips button {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .15s ease;
+  }
+  .wx-chips button:hover {
+    border-color: #0284c7;
+    color: #0284c7;
+    background: #f0f9ff;
+  }
 
-  .wx-wa { display: block; text-align: center; padding: 8px; font-size: 13px; background: #f8fafc; border-top: 1px solid #e2e8f0; color: #0f172a; text-decoration: none; }
+  /* Barre de saisie en pilule + bouton d'envoi rond */
+  .wx-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+  }
+  .wx-form input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    padding: 10px 16px;
+    font: inherit;
+    font-size: 14px;
+    background: #f8fafc;
+    color: #0f172a;
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .wx-form input:focus {
+    background: #ffffff;
+    border-color: #0284c7;
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, .15);
+  }
+  .wx-form button {
+    width: 42px;
+    height: 42px;
+    border: 0;
+    border-radius: 50%;
+    background: #0284c7;
+    color: #ffffff;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background .15s ease, transform .15s ease;
+  }
+  .wx-form button:hover {
+    background: #0369a1;
+    transform: scale(1.05);
+  }
+
+  /* Lien WhatsApp en pied de chat */
+  .wx-wa {
+    display: block;
+    text-align: center;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    color: #334155;
+    text-decoration: none;
+    transition: color .15s ease;
+  }
+  .wx-wa:hover {
+    color: #16a34a;
+  }
+
+  /* Mobile : fenêtre arrondie calée à droite (ne prend plus 100% de la largeur) */
+  @media (max-width: 600px) {
+    .wx-chat {
+      right: 12px;
+      bottom: 14px;
+    }
+    .wx-toggle {
+      width: 52px;
+      height: 52px;
+    }
+    .wx-panel {
+      width: min(330px, 85vw);
+      height: min(470px, 72dvh);
+      border-radius: 22px;
+    }
+    .wx-form input {
+      font-size: 16px; /* empêche le zoom auto sur iOS */
+    }
+  }
 </style>
 
 <script>
@@ -194,6 +479,7 @@
 
   const openPanel = () => {
     root.classList.add("is-open");
+    document.body.classList.add("wx-chat-open");
     panel.hidden = false;
     toggle.setAttribute("aria-expanded", "true");
     if (!greeted) {
@@ -205,6 +491,7 @@
 
   const closePanel = () => {
     root.classList.remove("is-open");
+    document.body.classList.remove("wx-chat-open");
     panel.hidden = true;
     toggle.setAttribute("aria-expanded", "false");
     toggle.focus();
