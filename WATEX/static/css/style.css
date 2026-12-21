@@ -1243,29 +1243,338 @@ h1, h2, h3, p {
 }
 
 /* ==============================================================================
-   BOUTON FLOTTANT WHATSAPP
+   BOUTON FLOTTANT WHATSAPP (PLACÉ AU-DESSUS DU CHAT)
    ============================================================================== */
 .wa-float {
   position: fixed; 
-  bottom: 20px; 
-  right: 90px !important;
+  bottom: 88px; /* Positionné AU-DESSUS du bouton de chat qui est à bottom: 20px */
+  right: 20px !important;
   background: var(--whatsapp); 
-  color: #fff;
-  padding: 12px 18px; 
+  color: #ffffff !important;
+  padding: 10px 18px; 
   border-radius: 50px;
   font-weight: 700; 
-  box-shadow: 0 6px 20px rgba(37,211,102,.4);
-  z-index: 9999; 
+  box-shadow: 0 6px 20px rgba(37,211,102,.35);
+  z-index: 9997; /* Juste en-dessous de la fenêtre du chat */
   display: flex; 
   align-items: center; 
   gap: 8px; 
   font-size: 14px;
-  transition: transform .15s ease, box-shadow .15s ease;
+  transition: transform .2s ease, box-shadow .2s ease;
 }
 
 .wa-float:hover { 
   transform: translateY(-2px); 
   box-shadow: 0 8px 24px rgba(37,211,102,.5); 
+}
+
+/* ==============================================================================
+   WIDGET CHATBOT MODERNE (FORME ARRONDIE TYPE INTERCOM/CRISP)
+   ============================================================================== */
+#wx-chat-root {
+  font-family: inherit;
+}
+
+/* Bouton Déclencheur Rond Flottant */
+#wx-chat-toggle {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(2, 132, 199, 0.4);
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform .2s cubic-bezier(.16,1,.3,1), background-color .2s;
+}
+
+#wx-chat-toggle:hover {
+  transform: scale(1.06);
+  background: var(--blue-dark);
+}
+
+#wx-chat-toggle .wx-icon-close { display: none; }
+#wx-chat-toggle.is-active .wx-icon-open { display: none; }
+#wx-chat-toggle.is-active .wx-icon-close { display: block; }
+
+.wx-chat-badge-online {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 13px;
+  height: 13px;
+  background: #10b981;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+}
+
+/* Fenêtre de discussion principale (Arrondie et non carrée) */
+#wx-chat-window {
+  position: fixed;
+  bottom: 86px;
+  right: 20px;
+  width: 370px;
+  height: 540px;
+  max-height: calc(100dvh - 110px);
+  background: #ffffff;
+  border-radius: 20px; /* Coins doux et modernes */
+  box-shadow: 0 16px 45px rgba(15, 23, 42, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 9999;
+  animation: wxFadeSlide .22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+#wx-chat-window[hidden] {
+  display: none;
+}
+
+@keyframes wxFadeSlide {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* En-tête du chat */
+.wx-chat-header {
+  background: linear-gradient(135deg, var(--navy) 0%, #1e293b 100%);
+  color: #ffffff;
+  padding: 16px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wx-header-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wx-avatar-wrap {
+  position: relative;
+}
+
+.wx-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--blue);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 16px;
+  color: #ffffff;
+}
+
+.wx-status-dot {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 10px;
+  height: 10px;
+  background: #10b981;
+  border: 2px solid #0F172A;
+  border-radius: 50%;
+}
+
+.wx-chat-header strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: -0.2px;
+}
+
+.wx-chat-header small {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.wx-btn-close {
+  background: rgba(255, 255, 255, 0.12);
+  border: none;
+  color: #ffffff;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  transition: background-color .15s;
+}
+
+.wx-btn-close:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* Zone des bulles de messages */
+.wx-chat-messages {
+  flex: 1;
+  padding: 16px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wx-msg {
+  display: flex;
+  max-width: 86%;
+}
+
+.wx-msg-bot {
+  align-self: flex-start;
+}
+
+.wx-msg-user {
+  align-self: flex-end;
+}
+
+.wx-bubble {
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.wx-msg-bot .wx-bubble {
+  background: #ffffff;
+  color: var(--navy);
+  border: 1px solid #e2e8f0;
+  border-radius: 16px 16px 16px 4px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.wx-msg-user .wx-bubble {
+  background: var(--blue);
+  color: #ffffff;
+  border-radius: 16px 16px 4px 16px;
+}
+
+/* Cartes de produits suggérés */
+.wx-products-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.wx-product-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wx-product-card strong {
+  font-size: 13px;
+  color: var(--navy);
+}
+
+.wx-product-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.wx-product-actions a {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+.wx-btn-view {
+  background: #f1f5f9;
+  color: var(--navy);
+}
+
+.wx-btn-quote {
+  background: #e0f2fe;
+  color: var(--blue);
+}
+
+/* Puces de réponses rapides cliquables */
+.wx-quick-replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.wx-chip {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all .15s ease;
+}
+
+.wx-chip:hover {
+  background: #f1f5f9;
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+/* Barre de saisie */
+.wx-chat-input-bar {
+  padding: 12px 14px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.wx-chat-input-bar input {
+  flex: 1;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-size: 14px;
+  outline: none;
+  font-family: inherit;
+  transition: border-color .15s;
+}
+
+.wx-chat-input-bar input:focus {
+  border-color: var(--blue);
+}
+
+.wx-chat-input-bar button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: var(--blue);
+  color: #ffffff;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: background-color .15s;
+}
+
+.wx-chat-input-bar button:hover {
+  background: var(--blue-dark);
 }
 
 /* ==============================================================================
@@ -1461,17 +1770,47 @@ h1, h2, h3, p {
     height: 28px; 
     max-width: 100px; 
   }
-  .wa-float { 
-    padding: 10px 14px; 
-    font-size: 13px; 
-    right: 80px !important; 
-  }
   .product-card img, 
   .product-thumb img { 
     max-height: 140px; 
   }
   .quote-form { 
     padding: 22px; 
+  }
+
+  /* WhatsApp bulle compacte sur mobile : empilée AU-DESSUS du chat */
+  .wa-float {
+    bottom: 80px;
+    right: 16px !important;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+  .wa-float span {
+    display: none; /* Masque le libellé pour ne garder que l'icône WhatsApp */
+  }
+  .wa-float svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* Fenêtre de chat sur smartphone : carte flottante aérée (non collée aux bords) */
+  #wx-chat-window {
+    right: 16px;
+    bottom: 76px;
+    width: calc(100vw - 32px); /* Laisse 16px de marge latérale */
+    max-width: 380px;
+    height: min(520px, 75dvh);
+    border-radius: 18px;
+  }
+
+  #wx-chat-toggle {
+    bottom: 16px;
+    right: 16px;
+    width: 50px;
+    height: 50px;
   }
 }
 
